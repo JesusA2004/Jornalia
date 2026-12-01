@@ -7,8 +7,8 @@ import {
     CalendarClock,
     ClipboardList,
     Clock,
-    Coffee,
     DoorOpen,
+    LogIn,
     FileClock,
     Signature,
     Gauge,
@@ -215,32 +215,18 @@ const todayItems = computed(() => {
             href: undefined,
         },
         {
+            label: 'En jornada',
+            value: t.value.open_sessions,
+            icon: LogIn,
+            tone: 'text-primary-soft-foreground bg-primary-soft',
+            href: undefined,
+        },
+        {
             label: 'Sin salida',
             value: t.value.missing_out,
             icon: DoorOpen,
             tone: 'text-info-soft-foreground bg-info-soft',
             href: omissionsUrl.value,
-        },
-        {
-            label: 'En descanso',
-            value: t.value.on_break,
-            icon: Coffee,
-            tone: 'text-neutral-soft-foreground bg-neutral-soft',
-            href: undefined,
-        },
-        {
-            label: 'En revisión',
-            value: t.value.flagged_punches,
-            icon: ShieldAlert,
-            tone: 'text-warning-soft-foreground bg-warning-soft',
-            href: undefined,
-        },
-        {
-            label: 'Marcajes',
-            value: t.value.punches,
-            icon: Clock,
-            tone: 'text-primary-soft-foreground bg-primary-soft',
-            href: undefined,
         },
     ];
 });
@@ -459,9 +445,7 @@ const help = [
                         {{ formatNumber(t.active_employees) }} activos
                     </p>
                 </div>
-                <div
-                    class="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
-                >
+                <div class="grid flex-1 grid-cols-2 gap-3 xl:grid-cols-4">
                     <component
                         :is="item.href ? Link : 'div'"
                         v-for="item in todayItems"
