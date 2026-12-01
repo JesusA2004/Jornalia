@@ -164,9 +164,9 @@ export const DETALLES: Detalle[] = [
         role: 'rh',
     },
     {
-        name: 'reporte-inspeccion',
+        name: 'reporte-asistencia',
         from: '/reportes',
-        pattern: /^\/reportes\/inspeccion_laboral/,
+        pattern: /^\/reportes\/asistencia_detallada/,
         role: 'rh',
     },
     {

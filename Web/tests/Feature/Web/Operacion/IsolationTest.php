@@ -67,7 +67,7 @@ it('limita a un gerente a su sucursal', function () {
     // Filtrar por un colaborador fuera de alcance no amplía el alcance.
     $this->actingAs($manager)->get("/asistencias?tab=marcajes&from=2026-11-18&to=2026-11-18&employee_id={$inSouth->id}")
         ->assertInertia(fn (Assert $page) => $page->where('punches.total', 0));
-    $this->actingAs($manager)->get("/reportes/historial_marcajes?from=2026-11-18&to=2026-11-18&employee_id={$inSouth->id}")->assertNotFound();
-    $this->actingAs($manager)->get('/reportes/historial_marcajes?from=2026-11-18&to=2026-11-18')
+    $this->actingAs($manager)->get("/reportes/asistencia_detallada?from=2026-11-18&to=2026-11-18&employee_id={$inSouth->id}")->assertNotFound();
+    $this->actingAs($manager)->get('/reportes/asistencia_detallada?from=2026-11-18&to=2026-11-18')
         ->assertInertia(fn (Assert $page) => $page->where('rows.total', 1));
 });

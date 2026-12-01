@@ -32,7 +32,10 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
             >
                 <SidebarMenuButton
                     as-child
-                    :is-active="isCurrentOrParentUrl(item.href)"
+                    :is-active="
+                        isCurrentOrParentUrl(item.href) ||
+                        (item.match ?? []).some((m) => isCurrentOrParentUrl(m))
+                    "
                     :tooltip="item.title"
                     class="relative h-10 gap-3 rounded-md px-3 text-[0.8125rem] font-medium text-sidebar-foreground/75 transition-standard before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-[var(--sidebar-gold)] before:opacity-0 group-data-[collapsible=icon]:before:hidden hover:bg-sidebar-accent hover:text-white data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-white data-[active=true]:before:opacity-100 md:h-9 [&>svg]:size-4 [&>svg]:text-sidebar-foreground/50 data-[active=true]:[&>svg]:text-[var(--sidebar-gold)]"
                 >

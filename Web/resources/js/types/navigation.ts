@@ -17,6 +17,8 @@ export type NavItem = {
     keywords?: string[];
     /** Descripción corta (buscador ⌘K). */
     description?: string;
+    /** Rutas adicionales que también marcan este elemento como activo. */
+    match?: string[];
 };
 
 export type NavGroup = {

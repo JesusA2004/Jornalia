@@ -58,12 +58,12 @@ it('la autoridad laboral consulta y exporta pero no resuelve ni aprueba', functi
     $authority = $this->userIn($this->org, 'Autoridad laboral', allBranches: true);
 
     $this->actingAs($authority)->get('/dashboard')->assertRedirect('/asistencias');
-    $this->actingAs($authority)->get('/reportes/inspeccion_laboral')->assertOk();
+    $this->actingAs($authority)->get('/reportes/asistencia_detallada')->assertOk();
     $this->actingAs($authority)->get('/cumplimiento/integridad')->assertOk();
     $this->actingAs($authority)->get('/cumplimiento/bitacora')->assertOk();
     $this->actingAs($authority)->post('/cumplimiento/integridad/verificar')->assertForbidden();
     $this->actingAs($authority)->get('/cumplimiento')->assertOk();
-    $this->actingAs($authority)->post('/reportes/exportar', ['report' => 'inspeccion_laboral', 'format' => 'csv', 'from' => '2026-11-01', 'to' => '2026-11-18'])->assertRedirect();
+    $this->actingAs($authority)->post('/reportes/exportar', ['report' => 'asistencia_detallada', 'format' => 'csv', 'from' => '2026-11-01', 'to' => '2026-11-18'])->assertRedirect();
     $this->actingAs($authority)->post('/cumplimiento/alertas/1', ['status' => 'resolved', 'note' => 'nota larga'])->assertForbidden();
     $this->actingAs($authority)->post('/rectificaciones/1/decision', ['decision' => 'approve'])->assertForbidden();
 });

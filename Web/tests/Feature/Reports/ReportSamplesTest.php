@@ -67,7 +67,7 @@ it('genera muestras de PDF, Excel y CSV para revisión visual', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-23 18:00:00', 'UTC'));
 
     $exporter = app(ReportExporter::class);
-    foreach ((array) (env('REPORT_SAMPLES_ONLY') ? explode(',', (string) env('REPORT_SAMPLES_ONLY')) : ['por_sucursal', 'asistencia_detallada', 'asistencia_diaria', 'consolidada', 'horas_extra', 'inspeccion_laboral', 'omisiones_incidencias_evidencia', 'rectificaciones_firmas', 'noi_incidencias']) as $key) {
+    foreach ((array) (env('REPORT_SAMPLES_ONLY') ? explode(',', (string) env('REPORT_SAMPLES_ONLY')) : ['asistencia_detallada', 'asistencia_diaria', 'faltas', 'horas_extra', 'incidencias', 'vacaciones', 'noi_incidencias']) as $key) {
         $definition = ReportCatalog::definition($key);
         $params = ReportParameters::fromArray(['from' => $key === 'asistencia_diaria' ? '2026-11-17' : '2026-11-09', 'to' => $key === 'asistencia_diaria' ? '2026-11-18' : '2026-11-22'], 'America/Mexico_City', $definition->maxDays);
         foreach (['pdf', 'xlsx', 'csv'] as $format) {

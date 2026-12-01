@@ -44,14 +44,14 @@ Corresponde al commit `f26d36f`; no refleja los cambios de la fase 1.
 | Firma electrónica encadenada (NIP o biometría), convenio y aviso | Sí | `Rectifications/SignaturesTest`, `Api/ContractTest`, `Mobile signatureFlow.test`, `documentsGate.test` | Fase 1: OK | Textos del convenio y del aviso los publica RH/Jurídico |
 | Incidencias: catálogo cerrado, evidencia y autorización por tipo, cancelación con motivo | Sí | `Rectifications/IncidencesTest`, `Web/Admin/SettingsTest` | Fase 1: OK | Leyenda común no aplicada en la pantalla |
 | Recepción de incidencias de People | Sí (sin conexión productiva) | `IncidencesTest` (fuente en memoria) | Fase 1: OK | Credenciales y contrato de People |
-| Vacaciones (LFT art. 76) | Sí | `Api/RequestsTest`, `ApprovalsTest` | 17-nov: OK | — |
+| Vacaciones (LFT art. 76); en la web es una pestaña de Incidencias | Sí | `Api/RequestsTest`, `ApprovalsTest` | 17-nov: OK | — |
 | Roles mínimos, separación de funciones, autoridad laboral con vigencia, revisión trimestral | Sí | `Web/Admin/RolesAndAccessTest`, `UsersAndImportTest` | Fase 1: OK | — |
 | Doble factor obligatorio para roles administrativos | Sí | `Web/Admin/TwoFactorRequiredTest` | Fase 1: OK | — |
 | Colaboradores: alta de registro incompleta, convenio adjunto, baja con revocación, importación validada | Sí | `TerminationRevokesAccessTest`, `UsersAndImportTest`, `SignaturesTest` | Fase 1: OK | Sin prueba específica de `RegistrationStatus`; fecha de nacimiento opcional en alta manual |
 | Horarios: validación legal; cambios programados sólo a futuro con RH | Sí | `Web/Admin/SchedulesTest`, `ScheduleChangesTest` | Fase 1: OK | — |
 | Dispositivos: 1 teléfono por colaborador, pendiente hasta RH, señales de integridad | Sí | `Api/DeviceBindingTest`, `DevicePendingTest`, `KioskTest` | Fase 1: OK | Sin prueba de `device_tampered` desde la app |
 | Kiosco de sucursal (código de activación, número + NIP, cola offline, rostro opcional) | Sí | `Api/KioskTest`, `Mobile kiosk.test` | Fase 1: OK | Prueba en tableta real |
-| Reportes institucionales (27), PDF/XLSX/CSV, folio, bitácora, NOI | Sí | `Reports/ReportsModuleTest`, `ReportSamplesTest`, `ReportsAndDashboardTest` | Fase 1: OK | Plantilla comercial; claves NOI; pausa de comida; worker de cola |
+| Reportes institucionales (9, catálogo reducido el 1-dic), PDF/XLSX/CSV, folio, bitácora, NOI | Sí | `Reports/ReportsModuleTest`, `ReportSamplesTest`, `ReportsAndDashboardTest` | Fase 1: OK | Plantilla comercial; claves NOI; pausa de comida; worker de cola |
 | Cumplimiento con pestañas; integridad diaria con alerta crítica; bitácora con valor anterior y nuevo | Sí | `Web/Operacion/ComplianceModuleTest` | Fase 1: OK | Anclaje externo WORM |
 | Configuración: datos fiscales, paleta, correo de privacidad, aviso PDF, ubicación, sistema | Sí | `Web/Admin/ConfigurationB2Test`, `OrganizationOfficialDataTest`, `SettingsTest` | Fase 1: OK | Correo real y PDF del aviso los captura RH |
 | Ubicación por puesto, pausa en descanso, corte de contingencia, depuración legal | Sí | `Api/LocationTrackingTest`, `LocationTest`, `Web/Operacion/LocationTest`, `Mobile trackingCycle.test`, `location.test` | Fase 1: OK | Plazo de 90 días por validar; puestos de campo por definir; prueba caminando en segundo plano |

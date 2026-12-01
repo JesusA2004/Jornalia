@@ -43,6 +43,7 @@ import type {
     VacationIndexProps,
     VacationRow,
 } from '@/types/operacion';
+import AbsenceTabs from '../incidencias/components/AbsenceTabs.vue';
 import EmployeeCell from '../rectificaciones/components/EmployeeCell.vue';
 import {
     approvalTone,
@@ -150,6 +151,8 @@ const help: HelpStep[] = [
             </Button>
         </template>
     </PageHeader>
+
+    <AbsenceTabs />
 
     <div class="mb-5 grid gap-4 sm:grid-cols-2">
         <KpiTile

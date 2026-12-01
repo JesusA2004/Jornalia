@@ -119,26 +119,10 @@ it('agrupa por colaborador y semana con subtotales y total general consistentes'
         ->and($dataset->dataSha256())->toHaveLength(64);
 });
 
-it('los concentrados cuadran con el detalle día por día', function () {
-    $detail = collectDataset(($this->dataset)('asistencia_detallada'))['data'];
-    $byBranch = collectDataset(($this->dataset)('por_sucursal'))['data'];
-    $byPeriod = collectDataset(($this->dataset)('por_colaborador_periodo'))['data'];
-
-    expect($byBranch)->toHaveCount(1)
-        ->and($byBranch[0]['group_name'])->toBe('Matriz')
-        ->and($byBranch[0]['employees'])->toBe(1)
-        ->and($byBranch[0]['worked_minutes'])->toBe(array_sum(array_column($detail, 'worked_minutes')))
-        ->and($byBranch[0]['absent_days'])->toBe(count(array_filter($detail, fn ($d) => $d['status'] === 'absent')))
-        ->and($byPeriod)->toHaveCount(1)
-        ->and($byPeriod[0]['period'])->toBe('Semana 16/11 – 22/11/2026')
-        ->and($byPeriod[0]['omission_days'])->toBe(1);
-});
-
 it('filtra retardos, faltas y omisiones desde la misma proyección', function () {
     expect(collectDataset(($this->dataset)('retardos'))['data'])->toHaveCount(1)
         ->and(collectDataset(($this->dataset)('omisiones'))['data'][0]['date'])->toBe('2026-11-19')
-        ->and(array_column(collectDataset(($this->dataset)('faltas'))['data'], 'date'))->toContain('2026-11-20')
-        ->and(collectDataset(($this->dataset)('descansos'))['data'][0]['break_minutes'])->toBe(60);
+        ->and(array_column(collectDataset(($this->dataset)('faltas'))['data'], 'date'))->toContain('2026-11-20');
 });
 
 it('respeta el alcance del usuario: un gerente sólo ve su sucursal', function () {
@@ -236,12 +220,11 @@ it('genera CSV UTF-8 con BOM, encabezado institucional, subtotales y total', fun
 it('genera PDF con encabezado institucional para cualquier reporte', function (string $key) {
     $this->actingAs($this->hr)->post('/reportes/exportar', [
         'report' => $key, 'format' => 'pdf', 'from' => '2026-11-16', 'to' => '2026-11-22',
-        'employee_id' => $key === 'asistencia_individual' ? $this->employee->id : null,
     ])->assertRedirect();
     $export = ReportExport::query()->sole();
     expect($export->status)->toBe('completed', (string) $export->error)
         ->and(substr(Storage::disk('local')->get($export->path), 0, 5))->toBe('%PDF-');
-})->with(['asistencia_detallada', 'asistencia_individual', 'rectificaciones_firmas', 'omisiones_incidencias_evidencia', 'inspeccion_laboral', 'noi_incidencias', 'por_region']);
+})->with(['asistencia_detallada', 'asistencia_diaria', 'horas_extra', 'incidencias', 'vacaciones', 'noi_incidencias']);
 
 it('exporta para NOI faltas y horas extra autorizadas con claves configurables', function () {
     $record = OvertimeRecord::query()->where('employee_id', $this->employee->id)->whereDate('date', '2026-11-17')->first();
@@ -264,29 +247,11 @@ it('exporta para NOI faltas y horas extra autorizadas con claves configurables',
         ->and(collect($lines)->first(fn ($l) => str_contains($l, 'F01')))->toContain('20/11/2026');
 });
 
-it('reporta omisiones con su estado de rectificación y evidencia', function () {
-    $rows = collectDataset(($this->dataset)('omisiones_incidencias_evidencia'))['data'];
-
-    expect($rows)->toHaveCount(1)
-        ->and($rows[0]['kind_label'])->toBe('Omisión de checada')
-        ->and($rows[0]['status_label'])->toBe('Sin rectificar')
-        ->and($rows[0]['evidence'])->toBe('Sin evidencia')
-        ->and($rows[0]['signature_method'])->toBe('Sin firma');
-});
-
 it('previsualiza cada reporte del catálogo con el mismo dataset', function (string $key) {
-    $query = $key === 'asistencia_individual' ? "&employee_id={$this->employee->id}" : '';
-    $this->actingAs($this->hr)->get("/reportes/{$key}?from=2026-11-16&to=2026-11-22{$query}")
+    $this->actingAs($this->hr)->get("/reportes/{$key}?from=2026-11-16&to=2026-11-22")
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('reportes/Show')->where('report.key', $key)->has('rows.data')->where('needs_employee', false));
 })->with(fn () => ReportCatalog::keys());
-
-it('exige colaborador en la asistencia individual', function () {
-    $this->actingAs($this->hr)->get('/reportes/asistencia_individual?from=2026-11-16&to=2026-11-22')
-        ->assertInertia(fn (Assert $page) => $page->where('needs_employee', true)->where('rows.total', 0));
-    $this->actingAs($this->hr)->post('/reportes/exportar', ['report' => 'asistencia_individual', 'format' => 'pdf', 'from' => '2026-11-16', 'to' => '2026-11-22'])
-        ->assertSessionHasErrors('employee_id');
-});
 
 it('no muestra referencias a salida automática en el catálogo', function () {
     $labels = collect(ReportCatalog::definitions())->flatMap(fn ($d) => array_map(fn ($c) => $c->label.' '.$c->key, $d->columns))->implode(' ');

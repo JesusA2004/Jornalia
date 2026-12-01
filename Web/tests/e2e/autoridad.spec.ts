@@ -69,7 +69,7 @@ const LECTURA = [
     '/incidencias',
     '/rectificaciones',
     '/reportes',
-    '/reportes/inspeccion_laboral',
+    '/reportes/asistencia_detallada',
     '/cumplimiento',
     '/integridad',
 ];

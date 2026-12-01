@@ -33,6 +33,7 @@ import {
     approvalTone,
     sortFromQuery,
 } from '../rectificaciones/components/shared';
+import AbsenceTabs from './components/AbsenceTabs.vue';
 import IncidenceFormSheet from './components/IncidenceFormSheet.vue';
 
 defineOptions({
@@ -136,6 +137,8 @@ const help: HelpStep[] = [
             </Button>
         </template>
     </PageHeader>
+
+    <AbsenceTabs />
 
     <div class="grid gap-4">
         <InboxTabs :tab="tab" :counts="counts" />

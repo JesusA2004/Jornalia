@@ -40,7 +40,7 @@ No puede autorizar su propio registro ni lo que él mismo capturó.
 
 ## Responsable regional y Dirección
 
-- Consultan Panel, Asistencias, Horas extra, Calendario y Reportes de su alcance («Asistencia por sucursal» abre el detalle del día).
+- Consultan Panel, Asistencias, Horas extra y Reportes de su alcance («Asistencia por sucursal» abre el detalle del día).
 - Autorizan o justifican el **tiempo extra pendiente** por colaborador y semana (Horas extra). El de menores de 18 está bloqueado.
 - El regional también consulta la ubicación en tiempo real y envía comunicados a su alcance. Dirección no ve ubicación.
 
@@ -63,7 +63,7 @@ No puede autorizar su propio registro ni lo que él mismo capturó.
 | Ubicación | Elegir qué puestos llevan «Seguimiento durante la jornada» y el plazo de conservación de recorridos | Configuración › Ubicación |
 | Festivos | Revisar los días de descanso obligatorio precargados y agregar los de empresa o locales | Configuración › Festivos |
 | Comunicados | Enviar por sucursal, departamento o puesto; pedir confirmación de lectura en los importantes | Comunicados |
-| Inspección | Generar el «Reporte para inspección laboral» con datos de integridad | Reportes |
+| Inspección | Generar el «Reporte detallado de asistencia» y consultar la integridad del registro | Reportes · Cumplimiento › Integridad |
 
 RH no administra usuarios ni roles (separación de funciones). Debe usar doble factor.
 
@@ -84,7 +84,7 @@ Sistemas **no** autoriza, valida, rectifica ni firma registros de asistencia, ni
 
 ## Contraloría
 
-Sólo lectura: Panel, Asistencias, Rectificaciones, Incidencias, Vacaciones, Horas extra, Calendario, Reportes (con exportación), Cumplimiento, Integridad y Bitácora de cambios.
+Sólo lectura: Panel, Asistencias, Rectificaciones, Incidencias (con la pestaña Vacaciones), Horas extra, Reportes (con exportación), Cumplimiento, Integridad y Bitácora de cambios.
 
 ## Autoridad laboral (inspección)
 

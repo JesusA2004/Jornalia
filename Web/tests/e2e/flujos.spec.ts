@@ -107,11 +107,11 @@ test('reportes: vista previa de varios reportes', async ({ page }) => {
     clean(issues);
 });
 
-test('reportes: exportar y descargar inspección laboral (XLSX, PDF, CSV)', async ({
+test('reportes: exportar y descargar asistencia detallada (XLSX, PDF, CSV)', async ({
     page,
 }) => {
     const { issues } = watch(page);
-    await open(page, '/reportes/inspeccion_laboral');
+    await open(page, '/reportes/asistencia_detallada');
 
     for (const [label, ext] of [
         ['Excel', 'xlsx'],

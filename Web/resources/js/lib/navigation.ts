@@ -1,6 +1,5 @@
 import {
     Building2,
-    CalendarDays,
     ChartColumnBig,
     ClipboardCheck,
     Clock3,
@@ -11,7 +10,6 @@ import {
     MapPin,
     Settings2,
     Smartphone,
-    Sunrise,
     TimerReset,
     TriangleAlert,
     UserCog,
@@ -63,20 +61,20 @@ export const navigation: NavGroup[] = [
                 keywords: ['correcciones', 'ajustes'],
             },
             {
+                // Vacaciones vive como pestaña dentro de Incidencias.
                 title: 'Incidencias',
                 href: '/incidencias',
+                match: ['/vacaciones'],
                 icon: TriangleAlert,
                 permission: 'incidences.view',
-                description: 'Faltas, retardos, permisos e incapacidades',
-                keywords: ['faltas', 'retardos', 'permisos', 'incapacidades'],
-            },
-            {
-                title: 'Vacaciones',
-                href: '/vacaciones',
-                icon: Sunrise,
-                permission: 'vacations.view',
-                description: 'Saldos y solicitudes de vacaciones',
-                keywords: ['descanso', 'prima vacacional'],
+                description: 'Permisos, incapacidades y vacaciones',
+                keywords: [
+                    'faltas',
+                    'permisos',
+                    'incapacidades',
+                    'vacaciones',
+                    'prima vacacional',
+                ],
             },
             {
                 title: 'Horas extra',
@@ -85,14 +83,6 @@ export const navigation: NavGroup[] = [
                 permission: 'overtime.view',
                 description: 'Tiempo extraordinario dobles y triples',
                 keywords: ['tiempo extra', 'dobles', 'triples'],
-            },
-            {
-                title: 'Calendario',
-                href: '/calendario',
-                icon: CalendarDays,
-                permission: 'calendar.view',
-                description: 'Días festivos y de descanso',
-                keywords: ['festivos', 'feriados', 'descansos'],
             },
         ],
     },
@@ -261,9 +251,14 @@ export function findNavigationMatch(
             const href =
                 typeof item.href === 'string' ? item.href : item.href.url;
 
-            if (pathname === href || pathname.startsWith(`${href}/`)) {
-                if (!best || href.length > best.length) {
-                    best = { group, item, length: href.length };
+            for (const candidate of [href, ...(item.match ?? [])]) {
+                if (
+                    pathname === candidate ||
+                    pathname.startsWith(`${candidate}/`)
+                ) {
+                    if (!best || candidate.length > best.length) {
+                        best = { group, item, length: candidate.length };
+                    }
                 }
             }
         }

@@ -28,15 +28,15 @@ ReportCatalog (definición)
 - **Encabezado institucional** (`ReportHeaderFactory`): logotipo oficial, razón social, RFC, centro de trabajo, periodo, fecha y hora de generación, usuario y folio `REP-AAAA-NNNNNN`. Lo que no está capturado aparece como «Sin capturar»; nunca se inventan datos.
 - **Alcance**: `ScopedEmployees` aplica `AccessScope` (sucursal y región del usuario) y el aislamiento por organización, tanto en la vista previa como en la exportación.
 
-## Catálogo (27 reportes)
+## Catálogo (9 reportes)
+
+Catálogo reducido a lo básico (1-dic-2026). Para un solo colaborador se usa el reporte detallado con el filtro de colaborador.
 
 | Grupo | Reportes |
 |---|---|
-| Asistencia | Asistencia detallada, diaria (hasta 31 días), individual, por colaborador y periodo (semana, quincena o mes), puntualidad, retardos, faltas, omisiones de checada, salidas anticipadas, descansos y comidas, horarios programados |
-| Tiempo | Horas trabajadas; horas extraordinarias (registrado, dobles, triples, sobre límite, autorizado, justificado, pendiente); horas dobles; horas triples |
-| Concentrados | Consolidada, por sucursal, por región, por departamento, por puesto |
-| Incidencias | Incidencias con evidencia; omisiones e incidencias con evidencia; vacaciones |
-| Legal | Rectificaciones y firmas; cumplimiento laboral; historial de marcajes; inspección laboral (con verificación de integridad) |
+| Asistencia | Asistencia detallada, diaria (hasta 31 días), retardos, faltas, omisiones de checada |
+| Tiempo | Horas extraordinarias (registrado, dobles, triples, sobre límite, autorizado, justificado, pendiente) |
+| Incidencias | Incidencias; vacaciones |
 | Nómina | Exportación de incidencias y tiempo extra para NOI |
 
 El reporte detallado incluye estas columnas:

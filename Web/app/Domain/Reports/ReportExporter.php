@@ -46,7 +46,7 @@ final class ReportExporter
                 $notes[] = 'Claves de concepto NOI pendientes de RH: siguen los marcadores iniciales.';
             }
         }
-        if (in_array($definition->key, ['asistencia_detallada', 'asistencia_individual', 'descansos'], true)) {
+        if (in_array($definition->key, ['asistencia_detallada'], true)) {
             if (MealPause::current($organization->id) === 0) {
                 $notes[] = 'La organización no ha definido qué pausa corresponde a la comida: las pausas registradas se muestran como descanso.';
             }
