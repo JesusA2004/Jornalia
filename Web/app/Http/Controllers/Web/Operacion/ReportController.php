@@ -177,7 +177,7 @@ final class ReportController extends Controller
         Inertia::flash('toast', match ($export->status) {
             'completed' => ['type' => 'success', 'message' => "Reporte {$export->folio} listo para descargar."],
             'failed' => ['type' => 'error', 'message' => 'No fue posible generar el reporte: '.$export->error],
-            default => ['type' => 'info', 'message' => "Generando {$export->folio} en segundo plano; aparecerá en «Exportaciones» al terminar."],
+            default => ['type' => 'info', 'message' => "Generando {$export->folio} en segundo plano; se descargará al terminar."],
         });
 
         return back();

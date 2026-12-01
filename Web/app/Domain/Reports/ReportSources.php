@@ -90,6 +90,9 @@ final class ReportSources
                 'late' => $row['late_minutes'] > 0,
                 'absent' => $row['_absent'] === 1,
                 'omission' => $row['omission'] !== '',
+                // General: falta, retardo, salida anticipada, omisión, incidencia o vacaciones.
+                'incidence' => $row['_absent'] === 1 || $row['late_minutes'] > 0 || $row['early_leave_minutes'] > 0
+                    || $row['omission'] !== '' || $row['incidence'] !== '',
                 'early' => $row['early_leave_minutes'] > 0,
                 'breaks' => $row['break_start'] !== null || $row['meal_start'] !== null || $row['break_minutes'] > 0,
                 'worked' => $row['worked_minutes'] > 0 || $row['first_in'] !== null,

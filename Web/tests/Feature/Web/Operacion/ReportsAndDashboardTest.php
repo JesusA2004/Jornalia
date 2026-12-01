@@ -54,7 +54,7 @@ it('previsualiza cada reporte del catálogo sin errores', function (string $key)
 
 it('genera un Excel válido y lo descarga con su huella', function () {
     $this->actingAs($this->admin)->post('/reportes/exportar', [
-        'report' => 'asistencia_diaria', 'format' => 'xlsx', 'from' => '2026-11-16', 'to' => '2026-11-18',
+        'report' => 'asistencia_detallada', 'format' => 'xlsx', 'from' => '2026-11-16', 'to' => '2026-11-18',
     ])->assertRedirect();
 
     $export = ReportExport::query()->sole();
@@ -96,7 +96,7 @@ it('genera un CSV con encabezados y filas', function () {
 
 it('no permite descargar exportaciones de otro usuario', function () {
     $this->actingAs($this->admin)->post('/reportes/exportar', [
-        'report' => 'faltas', 'format' => 'csv', 'from' => '2026-11-16', 'to' => '2026-11-18',
+        'report' => 'incidencias', 'format' => 'csv', 'from' => '2026-11-16', 'to' => '2026-11-18',
     ]);
     $export = ReportExport::query()->sole();
     $other = $this->userIn($this->org, 'Recursos Humanos', allBranches: true);

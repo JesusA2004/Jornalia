@@ -14,12 +14,11 @@ import EmptyState from '@/components/app/EmptyState.vue';
 import SectionCard from '@/components/app/SectionCard.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
-import { formatDate, formatNumber } from '@/lib/format';
-import HashChip from '@/pages/integridad/components/HashChip.vue';
+import { formatDate } from '@/lib/format';
 import type { ReportExportRow } from '@/types/operacion';
 
 /**
- * Exportaciones recientes del usuario. Mientras alguna esté en cola o en
+ * Descargas del reporte. Mientras alguna esté en cola o en
  * proceso, recarga sólo la prop `exports` cada 5 s.
  */
 const props = withDefaults(
@@ -30,7 +29,7 @@ const props = withDefaults(
         showTitle?: boolean;
         title?: string;
     }>(),
-    { showTitle: true, title: 'Exportaciones recientes' },
+    { showTitle: true, title: 'Descargas' },
 );
 
 const FORMAT = {
@@ -71,6 +70,36 @@ const { start, stop } = usePoll(
 );
 
 watch(active, (value) => (value ? start() : stop()), { immediate: true });
+
+/*
+ * Descarga automática: cuando una exportación de esta sesión queda «Lista»
+ * (confirmada por el servidor), se descarga sin buscarla en la lista.
+ */
+const seen = new Map<number, ReportExportRow['status']>(
+    props.exports.map((e) => [e.id, e.status]),
+);
+
+watch(
+    () => props.exports,
+    (list) => {
+        for (const item of list) {
+            const before = seen.get(item.id);
+            seen.set(item.id, item.status);
+            if (
+                before !== 'completed' &&
+                item.status === 'completed' &&
+                item.download_url
+            ) {
+                const link = document.createElement('a');
+                link.href = item.download_url;
+                link.rel = 'noopener';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            }
+        }
+    },
+);
 
 function period(e: ReportExportRow): string | null {
     const from = e.parameters?.from;
@@ -135,12 +164,6 @@ function period(e: ReportExportRow): string | null {
                                 item.folio
                             }}</span>
                             <span v-if="period(item)">{{ period(item) }}</span>
-                            <span v-if="item.row_count !== null"
-                                >{{ formatNumber(item.row_count) }}
-                                {{
-                                    item.row_count === 1 ? 'fila' : 'filas'
-                                }}</span
-                            >
                             <DateTimeDisplay
                                 :value="item.created_at"
                                 :timezone="timezone"
@@ -157,13 +180,6 @@ function period(e: ReportExportRow): string | null {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 sm:justify-end">
-                    <HashChip
-                        v-if="item.sha256"
-                        :value="item.sha256"
-                        label="Copiar SHA-256"
-                        :head="8"
-                        :tail="4"
-                    />
                     <StatusBadge
                         :status="item.status"
                         :label="STATUS_LABEL[item.status]"

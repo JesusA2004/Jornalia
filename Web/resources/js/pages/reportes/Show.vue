@@ -362,7 +362,7 @@ const help = [
             :exports="exports"
             :timezone="timezone"
             :show-title="false"
-            title="Exportaciones de este reporte"
+            title="Descargas"
         />
     </div>
 </template>

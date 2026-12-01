@@ -120,9 +120,13 @@ it('agrupa por colaborador y semana con subtotales y total general consistentes'
 });
 
 it('filtra retardos, faltas y omisiones desde la misma proyección', function () {
-    expect(collectDataset(($this->dataset)('retardos'))['data'])->toHaveCount(1)
-        ->and(collectDataset(($this->dataset)('omisiones'))['data'][0]['date'])->toBe('2026-11-19')
-        ->and(array_column(collectDataset(($this->dataset)('faltas'))['data'], 'date'))->toContain('2026-11-20');
+    $rows = collectDataset(($this->dataset)('incidencias'))['data'];
+    $dates = array_column($rows, 'date');
+
+    // Un solo reporte general: retardo, omisión y falta del periodo.
+    expect(array_filter($rows, fn ($r) => $r['late_minutes'] > 0))->toHaveCount(1)
+        ->and($dates)->toContain('2026-11-19')->toContain('2026-11-20')
+        ->and(array_filter($rows, fn ($r) => $r['_absent'] === 0 && $r['late_minutes'] === 0 && $r['early_leave_minutes'] === 0 && $r['omission'] === '' && $r['incidence'] === ''))->toBeEmpty();
 });
 
 it('respeta el alcance del usuario: un gerente sólo ve su sucursal', function () {
@@ -224,7 +228,7 @@ it('genera PDF con encabezado institucional para cualquier reporte', function (s
     $export = ReportExport::query()->sole();
     expect($export->status)->toBe('completed', (string) $export->error)
         ->and(substr(Storage::disk('local')->get($export->path), 0, 5))->toBe('%PDF-');
-})->with(['asistencia_detallada', 'asistencia_diaria', 'horas_extra', 'incidencias', 'vacaciones', 'noi_incidencias']);
+})->with(['asistencia_detallada', 'horas_extra', 'incidencias', 'noi_incidencias']);
 
 it('exporta para NOI faltas y horas extra autorizadas con claves configurables', function () {
     $record = OvertimeRecord::query()->where('employee_id', $this->employee->id)->whereDate('date', '2026-11-17')->first();

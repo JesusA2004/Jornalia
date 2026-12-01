@@ -28,16 +28,18 @@ ReportCatalog (definición)
 - **Encabezado institucional** (`ReportHeaderFactory`): logotipo oficial, razón social, RFC, centro de trabajo, periodo, fecha y hora de generación, usuario y folio `REP-AAAA-NNNNNN`. Lo que no está capturado aparece como «Sin capturar»; nunca se inventan datos.
 - **Alcance**: `ScopedEmployees` aplica `AccessScope` (sucursal y región del usuario) y el aislamiento por organización, tanto en la vista previa como en la exportación.
 
-## Catálogo (9 reportes)
+## Catálogo (4 reportes)
 
-Catálogo reducido a lo básico (1-dic-2026). Para un solo colaborador se usa el reporte detallado con el filtro de colaborador.
+Catálogo reducido a lo básico (1-dic-2026). Para un solo colaborador se usa el filtro de colaborador.
 
-| Grupo | Reportes |
+| Reporte | Contenido |
 |---|---|
-| Asistencia | Asistencia detallada, diaria (hasta 31 días), retardos, faltas, omisiones de checada |
-| Tiempo | Horas extraordinarias (registrado, dobles, triples, sobre límite, autorizado, justificado, pendiente) |
-| Incidencias | Incidencias; vacaciones |
-| Nómina | Exportación de incidencias y tiempo extra para NOI |
+| Asistencias (`asistencia_detallada`) | Día por día: horario, entradas, salidas, descansos, tiempos, incidencias, omisiones y rectificaciones |
+| Incidencias (`incidencias`) | Sólo los días con falta, retardo, salida anticipada, omisión, incidencia aprobada o vacaciones |
+| Horas extra (`horas_extra`) | Registrado, dobles, triples, sobre límite, autorizado, justificado y pendiente (cálculo semanal) |
+| Nómina NOI (`noi_incidencias`) | Faltas, incidencias y horas extra autorizadas en el layout de NOI |
+
+Al exportar, el archivo se descarga solo cuando el servidor lo confirma como «Lista»; si va a la cola, queda en «Descargas» del reporte.
 
 El reporte detallado incluye estas columnas:
 

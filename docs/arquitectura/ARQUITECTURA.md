@@ -62,7 +62,7 @@ Un solo backend Laravel (`Web/`) sirve la web y la API. Toda regla laboral, lega
 | `Approvals` | Autorizaciones multinivel de incidencias (niveles según el tipo), vacaciones y horas extra, sin autoaprobación. Las rectificaciones tienen su propio flujo fijo de 5 pasos | `ApprovalWorkflow` |
 | `Location` | Seguimiento por puesto durante la jornada y depuración legal de recorridos | `LocationTracking`, `LocationService`, `LocationRetention` |
 | `Notifications` | Bandeja, acuse obligatorio de marcaje, comunicados, recordatorios y push FCM | `AnnouncementService`, `SendPunchReceipt`, `AttendanceReminders`, `Fcm/*` |
-| `Reports` | Catálogo de 9 reportes, dataset único, PDF/XLSX/CSV, exportación NOI | `ReportCatalog`, `ReportDataset`, `ReportExporter`, `Noi/*` |
+| `Reports` | Catálogo de 4 reportes, dataset único, PDF/XLSX/CSV, exportación NOI | `ReportCatalog`, `ReportDataset`, `ReportExporter`, `Noi/*` |
 | `Security` | Permisos, roles, alcance (anti-IDOR), dispositivos, kiosco, 2FA, revisión de accesos | `PermissionCatalog`, `RoleStructure`, `AccessScope`, `DeviceService`, `DeviceIntegrityMonitor`, `KioskService`, `TwoFactorPolicy`, `UserAccessService` |
 | `Organization` | Alta de organización y datos oficiales | `OrganizationProvisioner`, `OfficialCompanyData` |
 | `Integrations` | Mr. Lana People: estructura, bajas e incidencias aprobadas | `People/*` |

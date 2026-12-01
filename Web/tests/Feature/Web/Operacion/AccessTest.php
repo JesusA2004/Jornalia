@@ -28,7 +28,7 @@ dataset('protected pages', [
     'horas extra' => ['/horas-extra'],
     'calendario' => ['/calendario'],
     'reportes' => ['/reportes'],
-    'reporte' => ['/reportes/asistencia_diaria'],
+    'reporte' => ['/reportes/asistencia_detallada'],
     'cumplimiento' => ['/cumplimiento'],
     'integridad' => ['/cumplimiento/integridad'],
     'bitacora' => ['/cumplimiento/bitacora'],
