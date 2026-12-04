@@ -24,10 +24,10 @@ const { groups } = useNavigation();
             <Link
                 href="/dashboard"
                 aria-label="Ir al panel"
-                class="flex h-11 items-center rounded-lg px-1.5 outline-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                class="flex h-16 items-center justify-center rounded-lg px-1.5 outline-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
                 <AppLogo
-                    size="sm"
+                    size="lg"
                     inverted
                     class="group-data-[collapsible=icon]:hidden"
                 />

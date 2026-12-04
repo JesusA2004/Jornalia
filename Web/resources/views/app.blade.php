@@ -35,9 +35,9 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/brand/favicon-64.png" type="image/png" sizes="64x64">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="icon" href="/favicon.ico?v=mrclock" sizes="any">
+        <link rel="icon" href="/brand/favicon-64.png?v=mrclock" type="image/png" sizes="64x64">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=mrclock">
 
         @fonts
 

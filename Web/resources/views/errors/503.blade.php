@@ -16,7 +16,7 @@
     <meta name="theme-color" content="#0D3E43">
     <meta http-equiv="refresh" content="60">
     <title>En mantenimiento · Mr. Clock</title>
-    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" href="/favicon.ico?v=mrclock" sizes="any">
     <style>
         :root {
             --petroleo: #0d3e43;
