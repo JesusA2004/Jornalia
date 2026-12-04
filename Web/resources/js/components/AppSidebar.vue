@@ -32,9 +32,9 @@ const { groups } = useNavigation();
                     class="group-data-[collapsible=icon]:hidden"
                 />
                 <img
-                    :src="BRAND.logoUrl"
+                    :src="BRAND.iconMarkUrl"
                     :alt="BRAND.name"
-                    class="hidden h-auto w-9 group-data-[collapsible=icon]:block"
+                    class="hidden size-8 rounded-md group-data-[collapsible=icon]:block"
                     draggable="false"
                 />
             </Link>

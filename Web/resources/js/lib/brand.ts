@@ -6,13 +6,17 @@
  * TAL CUAL (sin recolorear, rotar, distorsionar, sombras ni contornos).
  */
 export const BRAND = {
-    name: 'MR LANA',
+    name: 'Mr. Clock',
     /** Nombre del sistema. */
     product: 'Mr. Clock',
-    /** Logotipo vectorial oficial (fondos claros, oscuros o degradado). */
-    logoUrl: '/brand/logo.svg',
-    /** Proporción ancho/alto del logotipo (viewBox 337.35 × 131.08). */
-    logoRatio: 337.35 / 131.08,
+    /** Logotipo del sistema mr.clock (único logo de la interfaz). */
+    logoUrl: '/brand/mrclock.png',
+    /** Proporción ancho/alto del logotipo. */
+    logoRatio: 900 / 315,
+    /** Ícono cuadrado (reloj de mr.clock) para la barra contraída. */
+    iconMarkUrl: '/brand/mrclock-icon.png',
+    /** Logotipo de la empresa (sólo documentos y reportes). */
+    companyLogoUrl: '/brand/logo.svg',
     /** Logotipo del sistema mr.clock (PNG transparente, sin modificar). */
     clockLogoUrl: '/brand/mrclock.png',
     /** Proporción ancho/alto del logotipo mr.clock. */

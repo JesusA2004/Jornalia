@@ -38,7 +38,7 @@
     </style>
 </head>
 <body>
-    <header><img src="/brand/logo.svg" alt="MR LANA"></header>
+    <header><img src="/brand/mrclock.png" alt="Mr. Clock"></header>
     <main>
         <section aria-labelledby="error-title">
             <span class="icon" aria-hidden="true">

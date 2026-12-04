@@ -142,7 +142,7 @@
     </div>
 
     <main>
-        <img class="logo" src="/brand/logo.svg" alt="Mr. Lana">
+        <img class="logo" src="/brand/mrclock.png" alt="Mr. Clock">
 
         <div class="escena" aria-hidden="true">
             <span class="halo"></span><span class="halo dos"></span>
