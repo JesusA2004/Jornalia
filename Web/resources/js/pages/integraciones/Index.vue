@@ -2,12 +2,17 @@
 import { router } from '@inertiajs/vue3';
 import {
     AlertTriangle,
+    BookOpen,
     CloudOff,
     FlaskConical,
     History,
+    KeyRound,
     Link2,
+    PlugZap,
     RefreshCw,
+    ShieldCheck,
     UserMinus,
+    Webhook,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import IntegrationController from '@/actions/App/Http/Controllers/Web/Admin/IntegrationController';
@@ -16,7 +21,11 @@ import PageHeader from '@/components/app/PageHeader.vue';
 import SectionCard from '@/components/app/SectionCard.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { HelpStep, Tone } from '@/types';
+import ApiDocsPanel from './components/ApiDocsPanel.vue';
+import ClientsPanel from './components/ClientsPanel.vue';
+import type { ApiClientsProps } from './types';
 
 defineOptions({
     layout: {
@@ -58,7 +67,26 @@ const props = defineProps<{
     };
     runs: Run[];
     can: { sync: boolean };
+    /** Sistemas conectados (API de integración); null sin `api_clients.view`. */
+    api_clients: ApiClientsProps | null;
 }>();
+
+type Tab = 'people' | 'clients' | 'docs';
+const initialTab = (): Tab => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+
+    if (
+        props.api_clients &&
+        (props.api_clients.token || props.api_clients.webhook_secret)
+    ) {
+        return 'clients';
+    }
+
+    return requested === 'clients' || requested === 'docs'
+        ? requested
+        : 'people';
+};
+const tab = ref<Tab>(initialTab());
 
 const busy = ref(false);
 const expanded = ref<number | null>(null);
@@ -142,18 +170,41 @@ const help: HelpStep[] = [
         text: 'Muestra qué cambiaría sin guardar nada.',
         icon: FlaskConical,
     },
+    {
+        title: 'Sistemas conectados',
+        text: 'Cada sistema de Mr. Lana recibe su propio token con permisos por recurso. El token sólo puede lo que puede su responsable.',
+        icon: PlugZap,
+    },
+    {
+        title: 'Token de un solo uso visible',
+        text: 'Se muestra una vez al crearlo, rotarlo o reactivarlo. Si se pierde, rótalo.',
+        icon: KeyRound,
+    },
+    {
+        title: 'Sin tocar marcajes',
+        text: 'La API no crea ni modifica marcajes; las incidencias entran pendientes de autorización. Escrituras y datos sensibles quedan en la bitácora.',
+        icon: ShieldCheck,
+    },
+    {
+        title: 'Webhooks',
+        text: 'Avisos firmados con HMAC-SHA256 al registrar marcajes, aprobar incidencias o cambiar colaboradores.',
+        icon: Webhook,
+    },
 ];
 </script>
 
 <template>
     <PageHeader
         title="Integraciones"
-        description="Sincronización con Mr. Lana People."
+        description="Mr. Lana People y sistemas conectados por API."
         :icon="Link2"
         :help="help"
-        help-title="Integración con People"
+        help-title="Integraciones"
     >
-        <template v-if="can.sync && people.configured" #actions>
+        <template
+            v-if="tab === 'people' && can.sync && people.configured"
+            #actions
+        >
             <Button variant="outline" :disabled="busy" @click="sync(true)">
                 <FlaskConical />
                 Simular
@@ -165,98 +216,138 @@ const help: HelpStep[] = [
         </template>
     </PageHeader>
 
-    <div class="grid gap-5">
-        <SectionCard title="Mr. Lana People" :icon="Link2">
-            <div class="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
-                <div class="flex items-center gap-2">
-                    <span class="text-muted-foreground">Conexión</span>
-                    <StatusBadge
-                        v-if="people.configured"
-                        label="Configurada"
-                        tone="success"
-                    />
-                    <StatusBadge v-else label="Sin configurar" tone="warning" />
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="text-muted-foreground"
-                        >Última sincronización</span
-                    >
-                    <span class="numeric font-medium">{{ lastSuccess }}</span>
-                </div>
-            </div>
-        </SectionCard>
+    <Tabs v-model="tab" class="gap-5">
+        <TabsList
+            v-if="api_clients"
+            class="w-full justify-start overflow-x-auto"
+        >
+            <TabsTrigger value="people"
+                ><Link2 aria-hidden="true" />Mr. Lana People</TabsTrigger
+            >
+            <TabsTrigger value="clients"
+                ><PlugZap aria-hidden="true" />Sistemas conectados</TabsTrigger
+            >
+            <TabsTrigger value="docs"
+                ><BookOpen aria-hidden="true" />Documentación</TabsTrigger
+            >
+        </TabsList>
 
-        <SectionCard title="Historial" :icon="History" padding="none">
-            <EmptyState
-                v-if="runs.length === 0"
-                :icon="people.configured ? History : CloudOff"
-                title="Sin sincronizaciones"
-                :description="
-                    people.configured
-                        ? 'Ejecuta la primera sincronización.'
-                        : 'Configura PEOPLE_API_URL y PEOPLE_API_TOKEN.'
-                "
-                class="py-12"
-            />
-            <ul v-else class="divide-y divide-border">
-                <li v-for="run in runs" :key="run.id" class="px-5 py-3">
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-3"
-                    >
-                        <div class="min-w-0">
-                            <p class="font-semibold">
-                                {{ SOURCES[run.source] ?? run.source }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ fmt(run.started_at) }}
-                                <template v-if="run.started_by">
-                                    · {{ run.started_by }}</template
-                                >
-                                <template v-if="summary(run)">
-                                    · {{ summary(run) }}</template
-                                >
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <StatusBadge
-                                size="sm"
-                                :label="STATUS[run.status]?.label ?? run.status"
-                                :tone="STATUS[run.status]?.tone ?? 'neutral'"
-                            />
-                            <Button
-                                v-if="run.issues_count > 0"
-                                variant="ghost"
-                                size="sm"
-                                @click="
-                                    expanded =
-                                        expanded === run.id ? null : run.id
-                                "
-                            >
-                                <AlertTriangle />
-                                {{ run.issues_count }}
-                            </Button>
-                        </div>
+        <TabsContent value="people" class="grid gap-5">
+            <SectionCard title="Mr. Lana People" :icon="Link2">
+                <div
+                    class="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm"
+                >
+                    <div class="flex items-center gap-2">
+                        <span class="text-muted-foreground">Conexión</span>
+                        <StatusBadge
+                            v-if="people.configured"
+                            label="Configurada"
+                            tone="success"
+                        />
+                        <StatusBadge
+                            v-else
+                            label="Sin configurar"
+                            tone="warning"
+                        />
                     </div>
-                    <ul
-                        v-if="expanded === run.id"
-                        class="mt-3 space-y-1 rounded-lg bg-surface-2 p-3 text-xs"
-                    >
-                        <li
-                            v-for="(issue, i) in run.issues"
-                            :key="i"
-                            class="flex gap-2"
+                    <div class="flex items-center gap-2">
+                        <span class="text-muted-foreground"
+                            >Última sincronización</span
                         >
-                            <span class="font-mono text-muted-foreground">{{
-                                issue.external_id ??
-                                issue.line ??
-                                issue.entity ??
-                                '—'
-                            }}</span>
-                            <span>{{ issue.message }}</span>
-                        </li>
-                    </ul>
-                </li>
-            </ul>
-        </SectionCard>
-    </div>
+                        <span class="numeric font-medium">{{
+                            lastSuccess
+                        }}</span>
+                    </div>
+                </div>
+            </SectionCard>
+
+            <SectionCard title="Historial" :icon="History" padding="none">
+                <EmptyState
+                    v-if="runs.length === 0"
+                    :icon="people.configured ? History : CloudOff"
+                    title="Sin sincronizaciones"
+                    :description="
+                        people.configured
+                            ? 'Ejecuta la primera sincronización.'
+                            : 'Configura PEOPLE_API_URL y PEOPLE_API_TOKEN.'
+                    "
+                    class="py-12"
+                />
+                <ul v-else class="divide-y divide-border">
+                    <li v-for="run in runs" :key="run.id" class="px-5 py-3">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-3"
+                        >
+                            <div class="min-w-0">
+                                <p class="font-semibold">
+                                    {{ SOURCES[run.source] ?? run.source }}
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ fmt(run.started_at) }}
+                                    <template v-if="run.started_by">
+                                        · {{ run.started_by }}</template
+                                    >
+                                    <template v-if="summary(run)">
+                                        · {{ summary(run) }}</template
+                                    >
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <StatusBadge
+                                    size="sm"
+                                    :label="
+                                        STATUS[run.status]?.label ?? run.status
+                                    "
+                                    :tone="
+                                        STATUS[run.status]?.tone ?? 'neutral'
+                                    "
+                                />
+                                <Button
+                                    v-if="run.issues_count > 0"
+                                    variant="ghost"
+                                    size="sm"
+                                    @click="
+                                        expanded =
+                                            expanded === run.id ? null : run.id
+                                    "
+                                >
+                                    <AlertTriangle />
+                                    {{ run.issues_count }}
+                                </Button>
+                            </div>
+                        </div>
+                        <ul
+                            v-if="expanded === run.id"
+                            class="mt-3 space-y-1 rounded-lg bg-surface-2 p-3 text-xs"
+                        >
+                            <li
+                                v-for="(issue, i) in run.issues"
+                                :key="i"
+                                class="flex gap-2"
+                            >
+                                <span class="font-mono text-muted-foreground">{{
+                                    issue.external_id ??
+                                    issue.line ??
+                                    issue.entity ??
+                                    '—'
+                                }}</span>
+                                <span>{{ issue.message }}</span>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </SectionCard>
+        </TabsContent>
+
+        <TabsContent v-if="api_clients" value="clients" class="grid gap-5">
+            <ClientsPanel :data="api_clients" />
+        </TabsContent>
+
+        <TabsContent v-if="api_clients" value="docs">
+            <ApiDocsPanel
+                :base-url="api_clients.base_url"
+                :scopes="api_clients.scopes"
+            />
+        </TabsContent>
+    </Tabs>
 </template>

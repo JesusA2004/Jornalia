@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Integrations;
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -17,7 +18,10 @@ use App\Http\Controllers\Api\V1\PushTokenController;
 use App\Http\Controllers\Api\V1\RectificationController;
 use App\Http\Controllers\Api\V1\SignatureController;
 use App\Http\Controllers\Api\V1\VacationController;
+use App\Http\Middleware\AuthenticateIntegrationClient;
 use App\Http\Middleware\AuthenticateKiosk;
+use App\Http\Middleware\EnsureIntegrationScope;
+use App\Http\Middleware\IntegrationIdempotency;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -107,5 +111,54 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('face-verification/challenge', [FaceVerificationController::class, 'challenge'])->name('face-verification.challenge');
             Route::post('face-verification/verify', [FaceVerificationController::class, 'verify'])->name('face-verification.verify');
         });
+    });
+});
+
+/*
+| API de integración para otros sistemas de Mr. Lana (docs/api/INTEGRACIONES.md).
+| Token por sistema + scopes por recurso + límite por cliente. Sólo lectura, carga de
+| colaboradores y alta de incidencias PENDIENTES. Ninguna ruta crea ni modifica marcajes.
+*/
+Route::prefix('integraciones/v1')->name('api.integrations.')->group(function () {
+    Route::get('health', Integrations\HealthController::class)->middleware('throttle:60,1')->name('health');
+
+    Route::middleware(AuthenticateIntegrationClient::class)->group(function () {
+        $scope = fn (string $scope) => EnsureIntegrationScope::class.':'.$scope;
+
+        Route::get('me', Integrations\MeController::class)->name('me');
+
+        Route::middleware($scope('employees:read'))->group(function () {
+            Route::get('colaboradores', [Integrations\EmployeeController::class, 'index'])->name('employees.index');
+            Route::get('colaboradores/{numero}', [Integrations\EmployeeController::class, 'show'])->where('numero', '[A-Za-z0-9._\-]{1,40}')->name('employees.show');
+        });
+        Route::middleware([$scope('employees:write'), IntegrationIdempotency::class])->group(function () {
+            Route::post('colaboradores', [Integrations\EmployeeController::class, 'store'])->name('employees.store');
+            Route::put('colaboradores/{numero}', [Integrations\EmployeeController::class, 'update'])->where('numero', '[A-Za-z0-9._\-]{1,40}')->name('employees.update');
+        });
+
+        Route::get('catalogos/{catalogo}', Integrations\CatalogController::class)->middleware($scope('catalogs:read'))
+            ->whereIn('catalogo', Integrations\CatalogController::CATALOGS)->name('catalogs.show');
+
+        Route::middleware($scope('attendance:read'))->group(function () {
+            Route::get('jornadas', [Integrations\AttendanceController::class, 'workdays'])->name('workdays.index');
+            Route::get('jornadas/resumen', [Integrations\AttendanceController::class, 'summary'])->name('workdays.summary');
+        });
+        Route::get('marcajes', [Integrations\AttendanceController::class, 'punches'])->middleware($scope('punches:read'))->name('punches.index');
+
+        Route::middleware($scope('incidences:read'))->group(function () {
+            Route::get('tipos-incidencia', [Integrations\IncidenceController::class, 'types'])->name('incidence-types.index');
+            Route::get('incidencias', [Integrations\IncidenceController::class, 'index'])->name('incidences.index');
+            Route::get('incidencias/{id}', [Integrations\IncidenceController::class, 'show'])->whereNumber('id')->name('incidences.show');
+        });
+        Route::post('incidencias', [Integrations\IncidenceController::class, 'store'])
+            ->middleware([$scope('incidences:write'), IntegrationIdempotency::class])->name('incidences.store');
+
+        Route::get('festivos', [Integrations\CalendarController::class, 'holidays'])->middleware($scope('holidays:read'))->name('holidays.index');
+        Route::middleware($scope('vacations:read'))->group(function () {
+            Route::get('vacaciones/saldos', [Integrations\CalendarController::class, 'balances'])->name('vacations.balances');
+            Route::get('vacaciones/solicitudes', [Integrations\CalendarController::class, 'requests'])->name('vacations.requests');
+        });
+
+        Route::get('nomina/noi', [Integrations\PayrollController::class, 'noi'])->middleware($scope('payroll:read'))->name('payroll.noi');
     });
 });

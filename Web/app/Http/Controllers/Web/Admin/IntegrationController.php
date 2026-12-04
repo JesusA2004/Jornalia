@@ -58,6 +58,8 @@ class IntegrationController extends AdminController
             'people_incidences' => $incidences->status($incidenceSource),
             'runs' => $runs,
             'can' => ['sync' => $request->user()?->can('integrations.sync') ?? false],
+            // Pestaña «Sistemas conectados» (API de integración); null sin `api_clients.view`.
+            'api_clients' => app(IntegrationClientController::class)->props($request),
         ]);
     }
 

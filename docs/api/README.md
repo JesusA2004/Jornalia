@@ -4,6 +4,8 @@ API consumida por la app móvil (`Mobile/`) y por el modo kiosco. Todas las ruta
 
 Los cambios del contrato son **aditivos**: no se quitan campos para no romper apps instaladas.
 
+Para que **otros sistemas de Mr. Lana** consulten o carguen información existe una API aparte, con token por sistema: [`INTEGRACIONES.md`](./INTEGRACIONES.md) (`/api/integraciones/v1`).
+
 ## Convenciones
 
 | Aspecto | Regla |
