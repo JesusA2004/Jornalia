@@ -146,10 +146,12 @@ return [
     'features' => [
         Features::resetPasswords(),
         // Doble factor (TOTP). Obligatorio para roles administrativos (RequireTwoFactor).
-        Features::twoFactorAuthentication([
+        // SECURITY_ADMIN_TWO_FACTOR=false apaga el doble factor por completo
+        // (no se exige ni se pide el código al entrar).
+        ...(env('SECURITY_ADMIN_TWO_FACTOR', true) ? [Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => false,
-        ]),
+        ])] : []),
     ],
 
 ];
