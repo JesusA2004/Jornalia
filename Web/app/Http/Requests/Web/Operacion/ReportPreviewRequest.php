@@ -19,6 +19,10 @@ class ReportPreviewRequest extends ListFiltersRequest
             'position_id' => ['nullable', 'integer', 'min:1'],
             'region' => ['nullable', 'string', 'max:80'],
             'period_unit' => ['nullable', Rule::in(ReportParameters::PERIOD_UNITS)],
+            'group' => ['nullable', 'string', 'max:80'],
+            'employee_ids' => ['nullable', 'array', 'max:2000'],
+            'employee_ids.*' => ['integer', 'min:1'],
+            'employee_status' => ['nullable', Rule::in(ReportParameters::EMPLOYEE_STATUSES)],
         ];
     }
 }

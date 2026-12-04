@@ -35,7 +35,10 @@ const FIELD_LABELS: Record<AssignmentField, string> = {
     branch_id: 'Sucursal',
     work_center_id: 'Centro de trabajo',
     department_id: 'Departamento',
+    subdepartment_id: 'Subdepartamento',
+    area_id: 'Área',
     position_id: 'Puesto',
+    employee_group_id: 'Grupo',
     schedule_id: 'Horario',
     supervisor_employee_id: 'Supervisor',
     attendance_policy_id: 'Política de asistencia',
@@ -46,8 +49,11 @@ const available = computed<AssignmentField[]>(() =>
         ? ['schedule_id']
         : [
               'branch_id',
-              'position_id',
               'department_id',
+              'subdepartment_id',
+              'area_id',
+              'position_id',
+              'employee_group_id',
               'schedule_id',
               'supervisor_employee_id',
               'work_center_id',
@@ -65,7 +71,10 @@ const values = reactive<AssignmentModel>({
     work_center_id: null,
     branch_id: null,
     department_id: null,
+    subdepartment_id: null,
+    area_id: null,
     position_id: null,
+    employee_group_id: null,
     supervisor_employee_id: null,
     schedule_id: null,
     attendance_policy_id: null,
@@ -87,7 +96,10 @@ watch(open, (isOpen) => {
     values.work_center_id = str(props.current?.work_center_id);
     values.branch_id = str(props.current?.branch_id);
     values.department_id = str(props.current?.department_id);
+    values.subdepartment_id = str(props.current?.subdepartment_id);
+    values.area_id = str(props.current?.area_id);
     values.position_id = str(props.current?.position_id);
+    values.employee_group_id = str(props.current?.employee_group_id);
     values.supervisor_employee_id = str(props.current?.supervisor_employee_id);
     values.schedule_id = str(props.current?.schedule_id);
     values.attendance_policy_id = str(props.current?.attendance_policy_id);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Operacion;
 
 use App\Domain\Attendance\Anomaly;
+use App\Domain\Attendance\EmployeeAttendanceSheet;
 use App\Domain\Attendance\Omissions;
 use App\Domain\Attendance\PunchInput;
 use App\Domain\Attendance\PunchOrigin;
@@ -49,7 +50,10 @@ final class AttendanceController extends Controller
         $user = $request->user();
         $filters = $request->filters();
         $onlyOmissions = $request->query('omisiones') === '1';
-        $tab = ($filters['tab'] ?? 'jornadas') === 'marcajes' ? 'marcajes' : 'jornadas';
+        $tab = in_array($filters['tab'] ?? null, ['marcajes', 'colaborador'], true) ? $filters['tab'] : 'jornadas';
+        if ($tab === 'colaborador') {
+            return $this->byEmployee($request);
+        }
         [$from, $to] = $this->scope->period($filters['from'] ?? null, $filters['to'] ?? null, 7);
 
         $props = [
@@ -145,6 +149,65 @@ final class AttendanceController extends Controller
         }
 
         return Inertia::render('asistencias/Index', $props);
+    }
+
+    /**
+     * Asistencias › Por colaborador (equivale a «Registros» de Time): jornada por
+     * día de un colaborador en semana, quincena, mes o rango. Toda la aritmética
+     * (a laborar, asistido, saldo, extra, faltas, retardos) la calcula el dominio.
+     * Sólo lectura: los marcajes no se agregan ni se editan aquí.
+     */
+    private function byEmployee(ListFiltersRequest $request): Response
+    {
+        $user = $request->user();
+        $extra = $request->validate([
+            'period' => ['nullable', 'in:'.implode(',', EmployeeAttendanceSheet::PERIODS)],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $filters = $request->filters();
+        $anchor = isset($extra['date']) ? CarbonImmutable::parse($extra['date']) : $this->scope->today();
+        [$from, $to, $period] = EmployeeAttendanceSheet::bounds(
+            $extra['period'] ?? (isset($filters['from']) && ! isset($extra['date']) ? 'range' : 'week'),
+            isset($extra['date']) ? $anchor : (isset($filters['from']) ? CarbonImmutable::parse($filters['from']) : $anchor),
+            $filters['from'] ?? null,
+            $filters['to'] ?? null,
+        );
+
+        $employee = isset($filters['employee_id']) ? $this->scope->employeeOrFail($user, (int) $filters['employee_id']) : null;
+        $sheet = $employee ? app(EmployeeAttendanceSheet::class)->build($employee, $from, $to) : null;
+
+        return Inertia::render('asistencias/Index', [
+            'tab' => 'colaborador',
+            'can_export' => $user->can('punches.export'),
+            'filters' => [
+                'search' => '', 'branch_id' => null, 'department_id' => null,
+                'employee_id' => $employee ? (string) $employee->id : null,
+                'status' => null, 'omisiones' => false,
+                'from' => $from->toDateString(), 'to' => $to->toDateString(),
+                'sort' => null, 'direction' => null,
+            ],
+            'options' => [
+                'branches' => [], 'departments' => [],
+                'employees' => $this->scope->employeeOptions($user, 2000),
+                'workday_statuses' => [], 'punch_statuses' => [], 'punch_types' => [],
+            ],
+            'timezone' => $sheet['timezone'] ?? $this->scope->timezone(),
+            'totals' => [],
+            'sheet' => [
+                'period' => $period,
+                'from' => $from->toDateString(),
+                'to' => $to->toDateString(),
+                'employee' => $employee ? ($this->scope->employeeCards([$employee->id])[$employee->id] ?? null) : null,
+                'days' => $sheet['days'] ?? [],
+                'totals' => $sheet['totals'] ?? null,
+                'schedule' => $sheet['schedule'] ?? null,
+            ],
+            'can' => [
+                'capture_incidence' => $user->can('incidences.create'),
+                'view_schedule' => $user->can('schedules.view'),
+                'manage_schedule' => $user->can('schedules.manage'),
+            ],
+        ]);
     }
 
     /**

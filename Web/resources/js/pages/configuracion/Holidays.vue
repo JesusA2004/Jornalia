@@ -2,26 +2,27 @@
 import { router, useForm } from '@inertiajs/vue3';
 import {
     Archive,
+    BadgeCheck,
     Building,
-    CalendarHeart,
+    CalendarDays,
     Check,
+    ChevronLeft,
+    ChevronRight,
     Gavel,
+    History,
     Landmark,
-    Lock,
     MapPin,
-    Pencil,
     Plus,
     RotateCcw,
+    Settings,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import HolidayController from '@/actions/App/Http/Controllers/Web/Admin/HolidayController';
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
 import DatePicker from '@/components/app/DatePicker.vue';
-import EmptyState from '@/components/app/EmptyState.vue';
 import FormField from '@/components/app/FormField.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
 import SelectField from '@/components/app/SelectField.vue';
-import StatusBadge from '@/components/app/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -35,11 +36,8 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import type { Tone } from '@/types';
-import InactiveToggle from './components/InactiveToggle.vue';
 import SettingsNav from './components/SettingsNav.vue';
 import ToggleRow from './components/ToggleRow.vue';
-import { civilDate } from './format';
 import type { HolidayCan, HolidayRow, Option } from './types';
 
 defineOptions({
@@ -47,7 +45,7 @@ defineOptions({
         breadcrumbs: [
             { title: 'Administración' },
             { title: 'Configuración', href: '/configuracion' },
-            { title: 'Festivos' },
+            { title: 'Días festivos' },
         ],
     },
 });
@@ -60,47 +58,149 @@ const props = defineProps<{
     can: HolidayCan;
 }>();
 
-const yearOptions = computed<Option[]>(() =>
-    [...new Set([...props.years, props.year - 1, props.year + 1])]
-        .sort((a, b) => a - b)
-        .map((y) => ({ value: String(y), label: String(y) })),
+/* ── Año ── */
+function goToYear(year: number): void {
+    router.get(
+        HolidayController.index.url({ query: { year: String(year) } }),
+        {},
+        { preserveScroll: true },
+    );
+}
+
+const loading = ref(false);
+
+function loadOfficial(): void {
+    router.post(
+        HolidayController.loadOfficial.url(),
+        { year: props.year },
+        {
+            preserveScroll: true,
+            onStart: () => (loading.value = true),
+            onFinish: () => (loading.value = false),
+        },
+    );
+}
+
+/* ── «Aplicar a»: festivos que aplican a una sucursal (centro de trabajo) ── */
+const appliesTo = ref<string | null>('all');
+const appliesOptions = computed<Option[]>(() => [
+    { value: 'all', label: 'Todas las sucursales' },
+    ...props.work_centers,
+]);
+
+const rows = computed(() =>
+    props.holidays.filter(
+        (h) =>
+            !appliesTo.value ||
+            appliesTo.value === 'all' ||
+            h.work_center_id === null ||
+            String(h.work_center_id) === appliesTo.value,
+    ),
 );
 
-const selectedYear = computed<string | null>({
-    get: () => String(props.year),
-    set: (value) => {
-        if (value) {
-            router.get(
-                HolidayController.index.url({ query: { year: value } }),
-                {},
-                { preserveScroll: true, preserveState: true },
-            );
-        }
-    },
-});
+/* ── Presentación ── */
+const MONTHS = [
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
+];
+const WEEKDAYS = [
+    'Domingo',
+    'Lunes',
+    'Martes',
+    'Miércoles',
+    'Jueves',
+    'Viernes',
+    'Sábado',
+];
 
-const showInactive = ref(false);
-const kindFilter = ref<string>('all');
-const inactiveCount = computed(
-    () => props.holidays.filter((h) => h.deleted).length,
-);
+function shortDate(date: string): string {
+    return `${date.slice(8, 10)} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
+}
 
-const ORIGIN: Record<
-    HolidayRow['origin'],
-    { label: string; tone: Tone; icon: typeof Landmark }
-> = {
-    preloaded: { label: 'Oficial', tone: 'brand', icon: Landmark },
-    adjusted: { label: 'Oficial ajustado', tone: 'brand', icon: Landmark },
-    variable: { label: 'Obligatorio', tone: 'brand', icon: Gavel },
-    company: { label: 'Empresa', tone: 'info', icon: Building },
-    local: { label: 'Local', tone: 'primary', icon: MapPin },
-};
+function weekday(date: string): string {
+    const [y, m, d] = date.split('-').map(Number);
 
+    return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
+/** «Día de la Constitución (en conmemoración del 5 de febrero)» → «Día de la Constitución». */
+function shortName(name: string): string {
+    return name.replace(/\s*\(.*\)\s*$/, '');
+}
+
+/** «LFT art. 74 fr. I» → «Art. 74, fr. I». */
+function basis(h: HolidayRow): string {
+    if (!h.legal_basis) {
+        return 'Política interna';
+    }
+
+    const text = h.legal_basis
+        .replace(/^LFT\s+/i, '')
+        .replace(/\s*\(.*\)\s*$/, '')
+        .replace(/(art\.\s*\d+)\s+(fr\.)/i, '$1, $2');
+
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function typeChip(h: HolidayRow): { label: string; class: string } {
+    if (h.kind === 'official') {
+        return {
+            label: 'Obligatorio LFT',
+            class: 'bg-info-soft text-info-soft-foreground',
+        };
+    }
+
+    if (h.kind === 'local') {
+        return {
+            label: 'Local',
+            class: 'bg-neutral-soft text-neutral-soft-foreground',
+        };
+    }
+
+    return {
+        label: 'Otorgado por la empresa',
+        class: 'bg-gold-soft text-gold-soft-foreground',
+    };
+}
+
+function stateChip(h: HolidayRow): { label: string; class: string } {
+    if (h.deleted) {
+        return {
+            label: 'Inactivo',
+            class: 'bg-neutral-soft text-muted-foreground',
+        };
+    }
+
+    if (h.pending_confirmation) {
+        return {
+            label: 'Por confirmar',
+            class: 'bg-neutral-soft text-neutral-soft-foreground',
+        };
+    }
+
+    return {
+        label: 'Activo',
+        class: 'bg-success-soft text-success-soft-foreground',
+    };
+}
+
+/* ── Permisos por fila ── */
 /** Los días obligatorios (art. 74) los administra RH con permiso de normativa. */
 function canManage(h: HolidayRow): boolean {
-    return h.kind === 'official'
-        ? props.can.manage_mandatory
-        : props.can.manage;
+    return (
+        h.editable &&
+        (h.kind === 'official' ? props.can.manage_mandatory : props.can.manage)
+    );
 }
 
 /** Precargado o ajustado del art. 74: se edita, nunca se desactiva. */
@@ -108,38 +208,7 @@ function isFixedOfficial(h: HolidayRow): boolean {
     return h.origin === 'preloaded' || h.origin === 'adjusted';
 }
 
-const months = computed(() => {
-    const groups = new Map<number, HolidayRow[]>();
-
-    for (const h of props.holidays) {
-        if (
-            (!showInactive.value && h.deleted) ||
-            (kindFilter.value !== 'all' && h.kind !== kindFilter.value)
-        ) {
-            continue;
-        }
-
-        const month = Number(h.date.slice(5, 7));
-        groups.set(month, [...(groups.get(month) ?? []), h]);
-    }
-
-    return [...groups.entries()]
-        .sort(([a], [b]) => a - b)
-        .map(([month, items]) => ({
-            month,
-            label: civilDate(
-                `${props.year}-${String(month).padStart(2, '0')}-01`,
-                { month: 'long' },
-            ),
-            items,
-        }));
-});
-
-const counts = computed(() => ({
-    official: props.holidays.filter((h) => h.kind === 'official' && !h.deleted)
-        .length,
-}));
-
+/* ── Agregar / editar ── */
 type HolidayKind = HolidayRow['kind'];
 
 type HolidayForm = {
@@ -148,6 +217,7 @@ type HolidayForm = {
     kind: HolidayKind;
     work_center_id: string | null;
     is_mandatory_rest: boolean;
+    pending_confirmation: boolean;
     legal_basis: string;
     notes: string;
     change_reason: string;
@@ -157,8 +227,10 @@ const blank = (): HolidayForm => ({
     date: null,
     name: '',
     kind: props.can.manage ? 'company' : 'official',
-    work_center_id: null,
+    work_center_id:
+        appliesTo.value && appliesTo.value !== 'all' ? appliesTo.value : null,
     is_mandatory_rest: true,
+    pending_confirmation: false,
     legal_basis: '',
     notes: '',
     change_reason: '',
@@ -168,23 +240,40 @@ const open = ref(false);
 const editing = ref<HolidayRow | null>(null);
 const form = useForm<HolidayForm>(blank());
 
-/** Edición de un precargado del art. 74: sólo nombre, anotación y día movido. */
 const adjusting = computed(
     () => editing.value !== null && isFixedOfficial(editing.value),
 );
 
-const kindOptions = computed(() => {
-    // Un registro existente no cambia entre obligatorio y empresa/local.
+const kindOptions = computed<HolidayKind[]>(() => {
     if (editing.value) {
         return editing.value.kind === 'official'
-            ? (['official'] as HolidayKind[])
-            : (['company', 'local'] as HolidayKind[]);
+            ? ['official']
+            : ['company', 'local'];
     }
 
     return [
         ...(props.can.manage_mandatory ? (['official'] as HolidayKind[]) : []),
         ...(props.can.manage ? (['company', 'local'] as HolidayKind[]) : []),
     ];
+});
+
+const KIND_LABEL: Record<HolidayKind, string> = {
+    official: 'Obligatorio LFT',
+    company: 'Empresa',
+    local: 'Local',
+};
+
+const kindModel = computed<string>({
+    get: () => form.kind,
+    set: (v) => {
+        if (v === 'official' || v === 'company' || v === 'local') {
+            form.kind = v;
+
+            if (v === 'official' && !form.legal_basis) {
+                form.legal_basis = 'LFT art. 74 fr. IX';
+            }
+        }
+    },
 });
 
 function create(): void {
@@ -196,6 +285,10 @@ function create(): void {
 }
 
 function edit(h: HolidayRow): void {
+    if (!canManage(h)) {
+        return;
+    }
+
     editing.value = h;
     form.defaults({
         date: h.date,
@@ -203,6 +296,7 @@ function edit(h: HolidayRow): void {
         kind: h.kind,
         work_center_id: h.work_center_id ? String(h.work_center_id) : null,
         is_mandatory_rest: h.is_mandatory_rest,
+        pending_confirmation: h.pending_confirmation,
         legal_basis: h.legal_basis ?? '',
         notes: h.notes ?? '',
         change_reason: '',
@@ -229,6 +323,8 @@ function submit(): void {
                   ...data,
                   work_center_id:
                       data.kind === 'company' ? null : data.work_center_id,
+                  pending_confirmation:
+                      data.kind === 'official' && data.pending_confirmation,
                   legal_basis: data.legal_basis || null,
                   notes: data.notes || null,
                   change_reason: data.change_reason || null,
@@ -242,24 +338,23 @@ function submit(): void {
     }
 }
 
-const kindModel = computed<string>({
-    get: () => form.kind,
-    set: (v) => {
-        if (v === 'official' || v === 'company' || v === 'local') {
-            form.kind = v;
-            if (v === 'official' && !form.legal_basis) {
-                form.legal_basis = 'LFT art. 74 fr. IX';
-            }
-        }
-    },
-});
+function confirmHoliday(h: HolidayRow): void {
+    router.post(
+        HolidayController.confirm.url(h.id),
+        {},
+        { preserveScroll: true, onSuccess: () => (open.value = false) },
+    );
+}
 
-const KIND_LABEL: Record<HolidayKind, string> = {
-    official: 'Obligatorio',
-    company: 'Empresa',
-    local: 'Local',
-};
+function restore(h: HolidayRow): void {
+    router.post(
+        HolidayController.restore.url(h.id),
+        {},
+        { preserveScroll: true, onSuccess: () => (open.value = false) },
+    );
+}
 
+/* ── Desactivar (baja lógica con motivo) ── */
 const target = ref<HolidayRow | null>(null);
 const confirmOpen = ref(false);
 const deactivateForm = useForm({ reason: '' });
@@ -275,38 +370,33 @@ function deactivate(): void {
     if (target.value) {
         deactivateForm.post(HolidayController.deactivate.url(target.value.id), {
             preserveScroll: true,
-            onSuccess: () => (confirmOpen.value = false),
+            onSuccess: () => {
+                confirmOpen.value = false;
+                open.value = false;
+            },
         });
     }
-}
-
-function restore(h: HolidayRow): void {
-    router.post(
-        HolidayController.restore.url(h.id),
-        {},
-        { preserveScroll: true },
-    );
 }
 
 const help = [
     {
         title: 'Oficiales',
-        text: 'Los del art. 74 LFT se cargan solos. No se borran ni se desactivan; RH puede anotarlos o registrar el día movido por la ley.',
+        text: '«Cargar días oficiales LFT» agrega los del art. 74 del año. No se borran; RH puede anotarlos o moverlos si la ley lo ordena.',
         icon: Landmark,
     },
     {
-        title: 'Obligatorios variables',
-        text: 'Jornada electoral u otro que ordene la ley: RH los agrega por año, con fundamento y motivo.',
+        title: 'Por confirmar',
+        text: 'La jornada electoral se carga por confirmar y no se aplica hasta que RH la confirma.',
         icon: Gavel,
     },
     {
-        title: 'De empresa',
-        text: 'Descansos que otorga la empresa a todo el personal.',
+        title: 'De la empresa',
+        text: 'Días que otorga la empresa; con «Aplicar a» se ven los de cada sucursal.',
         icon: Building,
     },
     {
         title: 'Locales',
-        text: 'Aplican sólo al centro de trabajo elegido (fiestas estatales o municipales).',
+        text: 'Aplican sólo a la sucursal elegida (fiestas estatales o municipales).',
         icon: MapPin,
     },
 ];
@@ -315,168 +405,267 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Días festivos y de descanso obligatorio."
-        :icon="CalendarHeart"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
-        help-title="Festivos"
+        help-title="Días festivos"
     />
 
     <SettingsNav />
 
-    <div class="mb-4 flex flex-wrap items-center gap-2">
-        <SelectField
-            v-model="selectedYear"
-            :options="yearOptions"
-            prefix="Año:"
-            size="sm"
-            class="w-32"
-        />
-        <ToggleGroup
-            v-model="kindFilter"
-            type="single"
-            variant="outline"
-            size="sm"
-        >
-            <ToggleGroupItem value="all">Todos</ToggleGroupItem>
-            <ToggleGroupItem value="official"
-                >Obligatorios · {{ counts.official }}</ToggleGroupItem
-            >
-            <ToggleGroupItem value="company">Empresa</ToggleGroupItem>
-            <ToggleGroupItem value="local">Locales</ToggleGroupItem>
-        </ToggleGroup>
-        <div class="ml-auto flex items-center gap-2">
-            <InactiveToggle v-model="showInactive" :count="inactiveCount" />
-            <Button v-if="can.manage || can.manage_mandatory" @click="create">
-                <Plus class="icon-sm" />
-                Agregar festivo
-            </Button>
-        </div>
-    </div>
-
-    <EmptyState
-        v-if="months.length === 0"
-        :icon="CalendarHeart"
-        bordered
-        class="rounded-2xl"
-        :title="`Sin festivos en ${year}`"
-        description="Agrega los festivos propios de la empresa o de un centro de trabajo."
-    />
-
-    <div v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_30rem]">
         <section
-            v-for="group in months"
-            :key="group.month"
-            class="rounded-2xl border bg-card p-4 shadow-elev-1"
+            class="overflow-hidden rounded-2xl border bg-card shadow-elev-1"
+            aria-label="Días festivos del año"
         >
-            <h3
-                class="mb-3 font-display text-sm font-bold tracking-wide text-muted-foreground uppercase"
-            >
-                {{ group.label }}
-            </h3>
-            <ul class="grid gap-2">
-                <li
-                    v-for="h in group.items"
-                    :key="h.id"
-                    :class="
-                        cn(
-                            'flex items-start gap-3 rounded-xl border bg-surface-2/40 p-3',
-                            h.deleted && 'opacity-60',
-                        )
-                    "
-                >
-                    <div
-                        class="flex w-11 shrink-0 flex-col items-center rounded-lg bg-card py-1 shadow-elev-1 ring-1 ring-border"
+            <div class="flex flex-wrap items-center gap-3 px-5 py-4">
+                <div class="flex items-center gap-3">
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        class="size-12 rounded-xl"
+                        aria-label="Año anterior"
+                        @click="goToYear(year - 1)"
                     >
-                        <span
-                            class="font-display text-lg leading-none font-bold"
-                            >{{ Number(h.date.slice(8, 10)) }}</span
-                        >
-                        <span
-                            class="text-[0.625rem] text-muted-foreground uppercase"
-                            >{{ civilDate(h.date, { weekday: 'short' }) }}</span
-                        >
-                    </div>
-                    <div class="min-w-0 flex-1 space-y-1">
-                        <p class="leading-tight font-medium">{{ h.name }}</p>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <StatusBadge
-                                :status="h.origin"
-                                :label="ORIGIN[h.origin].label"
-                                :tone="ORIGIN[h.origin].tone"
-                                size="sm"
-                            />
-                            <span
-                                v-if="!h.is_mandatory_rest"
-                                class="text-xs text-muted-foreground"
-                                >No obligatorio</span
-                            >
-                            <StatusBadge
-                                v-if="h.deleted"
-                                status="inactive"
-                                label="Inactivo"
-                                size="sm"
-                            />
-                        </div>
-                        <p
-                            v-if="h.original && h.original.date !== h.date"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Movido del {{ civilDate(h.original.date) }}
-                        </p>
-                        <p
-                            v-if="h.work_center"
-                            class="text-xs text-muted-foreground"
-                        >
-                            {{ h.work_center
-                            }}<template v-if="h.state">
-                                · {{ h.state }}</template
-                            >
-                        </p>
-                        <p
-                            v-if="h.legal_basis"
-                            class="flex items-center gap-1 text-xs text-muted-foreground"
-                        >
-                            <Lock v-if="isFixedOfficial(h)" class="icon-xs" />
-                            {{ h.legal_basis }}
-                        </p>
-                        <p v-if="h.notes" class="text-xs">{{ h.notes }}</p>
-                    </div>
-                    <div
-                        v-if="canManage(h) && h.editable"
-                        class="flex shrink-0 flex-col gap-1"
+                        <ChevronLeft class="size-4" />
+                    </Button>
+                    <span
+                        class="min-w-16 text-center font-display numeric text-2xl font-bold"
+                        >{{ year }}</span
                     >
-                        <Button
-                            v-if="h.deleted"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Reactivar"
-                            @click="restore(h)"
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        class="size-12 rounded-xl"
+                        aria-label="Año siguiente"
+                        @click="goToYear(year + 1)"
+                    >
+                        <ChevronRight class="size-4" />
+                    </Button>
+                </div>
+                <div class="ml-auto flex flex-wrap items-center gap-3">
+                    <Button
+                        v-if="can.manage_mandatory"
+                        variant="outline"
+                        size="lg"
+                        class="h-12 px-5 text-base font-semibold"
+                        :disabled="loading"
+                        @click="loadOfficial"
+                    >
+                        <Spinner v-if="loading" />
+                        <History v-else class="size-5" />
+                        Cargar días oficiales LFT
+                    </Button>
+                    <Button
+                        v-if="can.manage || can.manage_mandatory"
+                        size="lg"
+                        class="h-12 px-5 text-base font-semibold"
+                        @click="create"
+                    >
+                        <Plus class="size-5" />
+                        Agregar día
+                    </Button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[46rem] text-[0.9375rem]">
+                    <thead>
+                        <tr
+                            class="border-y bg-surface-2/60 text-left text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase"
                         >
-                            <RotateCcw class="icon-sm" />
-                        </Button>
-                        <template v-else>
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="Editar"
-                                @click="edit(h)"
+                            <th scope="col" class="px-5 py-3.5 font-semibold">
+                                Fecha
+                            </th>
+                            <th scope="col" class="px-3 py-3.5 font-semibold">
+                                Día
+                            </th>
+                            <th scope="col" class="px-3 py-3.5 font-semibold">
+                                Motivo
+                            </th>
+                            <th scope="col" class="px-3 py-3.5 font-semibold">
+                                Tipo
+                            </th>
+                            <th scope="col" class="px-3 py-3.5 font-semibold">
+                                Fundamento
+                            </th>
+                            <th scope="col" class="px-5 py-3.5 font-semibold">
+                                Estado
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="h in rows"
+                            :key="h.id"
+                            :class="
+                                cn(
+                                    'border-b last:border-b-0',
+                                    canManage(h) &&
+                                        'cursor-pointer transition-colors hover:bg-surface-2/50',
+                                    h.deleted && 'opacity-60',
+                                )
+                            "
+                            :tabindex="canManage(h) ? 0 : undefined"
+                            @click="edit(h)"
+                            @keydown.enter="edit(h)"
+                        >
+                            <td
+                                class="px-5 py-4 numeric font-semibold whitespace-nowrap"
                             >
-                                <Pencil class="icon-sm" />
-                            </Button>
-                            <Button
-                                v-if="h.can_deactivate"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="Desactivar"
-                                @click="askDeactivate(h)"
+                                {{ shortDate(h.date) }}
+                            </td>
+                            <td class="px-3 py-4 whitespace-nowrap">
+                                {{ weekday(h.date) }}
+                            </td>
+                            <td class="px-3 py-4">
+                                <span :title="h.name">{{
+                                    shortName(h.name)
+                                }}</span>
+                                <span
+                                    v-if="h.work_center"
+                                    class="block text-xs text-muted-foreground"
+                                    >Sólo {{ h.work_center }}</span
+                                >
+                                <span
+                                    v-if="
+                                        h.original && h.original.date !== h.date
+                                    "
+                                    class="block text-xs text-muted-foreground"
+                                    >Movido del
+                                    {{ shortDate(h.original.date) }}</span
+                                >
+                            </td>
+                            <td class="px-3 py-4">
+                                <span
+                                    :class="
+                                        cn(
+                                            'inline-flex rounded-md px-2.5 py-1 text-[0.8125rem] font-semibold whitespace-nowrap',
+                                            typeChip(h).class,
+                                        )
+                                    "
+                                    >{{ typeChip(h).label }}</span
+                                >
+                            </td>
+                            <td
+                                class="px-3 py-4 text-sm whitespace-nowrap text-muted-foreground"
                             >
-                                <Archive class="icon-sm" />
-                            </Button>
-                        </template>
-                    </div>
-                </li>
-            </ul>
+                                {{ basis(h) }}
+                            </td>
+                            <td class="px-5 py-4">
+                                <span
+                                    :class="
+                                        cn(
+                                            'inline-flex rounded-md px-2.5 py-1 text-[0.8125rem] font-semibold whitespace-nowrap',
+                                            stateChip(h).class,
+                                        )
+                                    "
+                                    >{{ stateChip(h).label }}</span
+                                >
+                            </td>
+                        </tr>
+                        <tr v-if="rows.length === 0">
+                            <td
+                                colspan="6"
+                                class="px-5 py-14 text-center text-muted-foreground"
+                            >
+                                <CalendarDays
+                                    class="mx-auto mb-2 size-6 opacity-60"
+                                    aria-hidden="true"
+                                />
+                                Sin días cargados para {{ year }}.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
+
+        <aside class="grid gap-5">
+            <section
+                class="rounded-2xl border bg-card px-6 py-5 shadow-elev-1"
+                aria-labelledby="holidays-rules"
+            >
+                <h2
+                    id="holidays-rules"
+                    class="mb-3 text-[1.0625rem] font-semibold"
+                >
+                    Cómo se aplican en la asistencia
+                </h2>
+                <ul class="grid gap-2 text-[0.9375rem] leading-relaxed">
+                    <li class="flex gap-2">
+                        <Check
+                            class="mt-1 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span
+                            >El día festivo <strong>no genera falta</strong> ni
+                            retardo</span
+                        >
+                    </li>
+                    <li class="flex gap-2">
+                        <Check
+                            class="mt-1 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span
+                            >Se muestra en Asistencias, Calendario y lista
+                            semanal</span
+                        >
+                    </li>
+                    <li class="flex gap-2">
+                        <Check
+                            class="mt-1 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span
+                            >Si se trabaja, se marca
+                            <strong>«Festivo laborado»</strong> para pago doble
+                            adicional al salario (art. 75 LFT)</span
+                        >
+                    </li>
+                    <li class="flex gap-2">
+                        <Check
+                            class="mt-1 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span>Aplica por sucursal (festivos locales)</span>
+                    </li>
+                    <li class="flex gap-2">
+                        <Check
+                            class="mt-1 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span>Cambios con bitácora</span>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                class="rounded-2xl border bg-card px-6 py-5 shadow-elev-1"
+                aria-labelledby="holidays-applies"
+            >
+                <h2
+                    id="holidays-applies"
+                    class="mb-3 text-[1.0625rem] font-semibold"
+                >
+                    Aplicar a
+                </h2>
+                <SelectField
+                    v-model="appliesTo"
+                    :options="appliesOptions"
+                    placeholder="Todas las sucursales"
+                    class="h-12 w-full"
+                    aria-describedby="holidays-applies-note"
+                />
+                <p
+                    id="holidays-applies-note"
+                    class="mt-3 text-sm text-muted-foreground"
+                >
+                    Se debe cargar el año completo antes del 1 de enero.
+                </p>
+            </section>
+        </aside>
     </div>
 
     <Sheet v-model:open="open">
@@ -486,13 +675,13 @@ const help = [
                     adjusting
                         ? 'Ajustar día oficial'
                         : editing
-                          ? 'Editar festivo'
-                          : 'Agregar festivo'
+                          ? 'Editar día'
+                          : 'Agregar día'
                 }}</SheetTitle>
                 <SheetDescription>{{
                     adjusting
                         ? 'Sigue siendo descanso obligatorio.'
-                        : 'Se excluye del cálculo de faltas y vacaciones.'
+                        : 'No genera falta ni retardo.'
                 }}</SheetDescription>
             </SheetHeader>
             <form
@@ -517,19 +706,13 @@ const help = [
                             :value="k"
                             class="flex-1"
                         >
-                            <Gavel v-if="k === 'official'" class="icon-sm" />
-                            <Building
-                                v-else-if="k === 'company'"
-                                class="icon-sm"
-                            />
-                            <MapPin v-else class="icon-sm" />
                             {{ KIND_LABEL[k] }}
                         </ToggleGroupItem>
                     </ToggleGroup>
                 </FormField>
                 <FormField
                     v-if="!adjusting && form.kind !== 'company'"
-                    label="Centro de trabajo"
+                    label="Sucursal"
                     :error="form.errors.work_center_id"
                     :required="form.kind === 'local'"
                     :hint="form.kind === 'official' ? 'Opcional' : undefined"
@@ -539,7 +722,7 @@ const help = [
                         :id="id"
                         v-model="form.work_center_id"
                         :options="work_centers"
-                        placeholder="Selecciona el centro"
+                        placeholder="Selecciona la sucursal"
                         :invalid="!!form.errors.work_center_id"
                     />
                 </FormField>
@@ -557,7 +740,7 @@ const help = [
                     />
                 </FormField>
                 <FormField
-                    label="Nombre"
+                    label="Motivo"
                     :error="form.errors.name"
                     required
                     v-slot="{ id }"
@@ -568,7 +751,7 @@ const help = [
                         :placeholder="
                             form.kind === 'official'
                                 ? 'Jornada electoral'
-                                : 'Aniversario de la empresa'
+                                : 'Jueves Santo'
                         "
                     />
                 </FormField>
@@ -577,7 +760,11 @@ const help = [
                     label="Fundamento"
                     :error="form.errors.legal_basis"
                     :required="form.kind === 'official'"
-                    :hint="form.kind === 'official' ? undefined : 'Opcional'"
+                    :hint="
+                        form.kind === 'official'
+                            ? undefined
+                            : 'Vacío = Política interna'
+                    "
                     v-slot="{ id }"
                 >
                     <Input
@@ -586,7 +773,7 @@ const help = [
                         :placeholder="
                             form.kind === 'official'
                                 ? 'LFT art. 74 fr. IX'
-                                : 'Contrato colectivo, cláusula 12'
+                                : 'Política interna'
                         "
                     />
                 </FormField>
@@ -616,20 +803,61 @@ const help = [
                     />
                 </FormField>
                 <ToggleRow
+                    v-if="!adjusting && !editing && form.kind === 'official'"
+                    v-model="form.pending_confirmation"
+                    label="Por confirmar"
+                    description="No se aplica hasta confirmarlo."
+                />
+                <ToggleRow
                     v-if="!adjusting && form.kind !== 'official'"
                     v-model="form.is_mandatory_rest"
                     label="Descanso obligatorio"
                     description="Trabajarlo genera pago adicional."
                 />
             </form>
-            <SheetFooter class="border-t">
+            <SheetFooter class="flex-row flex-wrap gap-2 border-t">
+                <template v-if="editing">
+                    <Button
+                        v-if="
+                            editing.pending_confirmation &&
+                            !editing.deleted &&
+                            can.manage_mandatory
+                        "
+                        type="button"
+                        variant="outline"
+                        @click="confirmHoliday(editing)"
+                    >
+                        <BadgeCheck class="size-4" />
+                        Confirmar
+                    </Button>
+                    <Button
+                        v-if="editing.deleted"
+                        type="button"
+                        variant="outline"
+                        @click="restore(editing)"
+                    >
+                        <RotateCcw class="size-4" />
+                        Reactivar
+                    </Button>
+                    <Button
+                        v-else-if="editing.can_deactivate"
+                        type="button"
+                        variant="outline"
+                        @click="askDeactivate(editing)"
+                    >
+                        <Archive class="size-4" />
+                        Desactivar
+                    </Button>
+                </template>
                 <Button
+                    v-if="!editing?.deleted"
                     type="submit"
                     form="holiday-form"
+                    class="ml-auto"
                     :disabled="form.processing"
                 >
                     <Spinner v-if="form.processing" />
-                    <Check v-else class="icon-sm" />
+                    <Check v-else class="size-4" />
                     {{ editing ? 'Guardar cambios' : 'Agregar' }}
                 </Button>
             </SheetFooter>

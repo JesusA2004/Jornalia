@@ -8,6 +8,7 @@ import {
     Landmark,
     MapPin,
     Palette,
+    Settings,
     ShieldCheck,
     Store,
     Undo2,
@@ -148,8 +149,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Datos de la empresa, identidad visual y reglas del registro."
-        :icon="Building2"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Datos de la empresa"
     />

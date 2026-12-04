@@ -6,9 +6,11 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Workforce\WorkforceService;
 use App\Enums\ContractType;
 use App\Enums\WorkModality;
+use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\EmployeeGroup;
 use App\Models\IntegrationRun;
 use App\Models\Position;
 use App\Models\Schedule;
@@ -222,7 +224,10 @@ final class PeopleSynchronizer
         foreach ([
             'branch_id' => [Branch::class, $r->branchCode, 'sucursal'],
             'department_id' => [Department::class, $r->departmentCode, 'departamento'],
+            'subdepartment_id' => [Department::class, $r->subdepartmentCode, 'subdepartamento'],
+            'area_id' => [Area::class, $r->areaCode, 'área'],
             'position_id' => [Position::class, $r->positionCode, 'puesto'],
+            'employee_group_id' => [EmployeeGroup::class, $r->groupCode, 'grupo'],
             'schedule_id' => [Schedule::class, $r->scheduleCode, 'horario'],
         ] as $field => [$model, $code, $label]) {
             if ($code === null) {
@@ -230,7 +235,7 @@ final class PeopleSynchronizer
             }
             $id = $this->resolveCode($model, $code);
             if ($id === null) {
-                return ['type' => 'unknown_reference', 'message' => "No existe la {$label} con clave «{$code}»."];
+                return ['type' => 'unknown_reference', 'message' => "No existe la clave «{$code}» en el catálogo de {$label}."];
             }
             $assignment[$field] = $id;
         }

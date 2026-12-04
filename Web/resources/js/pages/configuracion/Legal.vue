@@ -6,6 +6,7 @@ import {
     History,
     Moon,
     Pencil,
+    Settings,
     ShieldAlert,
     ShieldCheck,
     Sun,
@@ -184,8 +185,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Tabla legal por año. Única fuente de los parámetros."
-        :icon="BookOpenCheck"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Normativa"
     />

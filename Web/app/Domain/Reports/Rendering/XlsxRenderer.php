@@ -55,7 +55,7 @@ final class XlsxRenderer implements ReportRenderer
             properties: new Properties(
                 title: $definition->title,
                 subject: (string) ($header->folio ?? ''),
-                application: 'MR LANA Asistencias',
+                application: $header->systemName,
                 creator: $header->organizationName,
                 lastModifiedBy: $header->generatedBy,
             ),
@@ -73,14 +73,17 @@ final class XlsxRenderer implements ReportRenderer
         $sheet->setSheetView((new SheetView)->withFreezeRow($headerRow + 1));
         $sheet->setPrintTitleRows('$'.$headerRow.':$'.$headerRow);
 
-        $logo = $header->logoPath;
-        if ($logo !== null && is_file($logo)) {
-            [$w, $h] = @getimagesize($logo) ?: [1200, 467];
-            $height = 44;
-            $writer->addRow(new Row([new ImageCell($logo, (int) round($w * $height / max(1, $h)), $height)], 36));
-        } else {
-            $writer->addRow(Row::fromValues([SpreadsheetSafe::text($header->organizationName)], 36));
+        // Logotipo Mr. Lana y logotipo mr.clock (sin modificarlos), lado a lado.
+        $logos = [];
+        foreach ([$header->logoPath, $header->systemLogoPath] as $logo) {
+            if ($logo !== null && is_file($logo)) {
+                [$w, $h] = @getimagesize($logo) ?: [1200, 467];
+                $height = 44;
+                $logos[] = new ImageCell($logo, (int) round($w * $height / max(1, $h)), $height);
+                array_push($logos, Cell::fromValue(''), Cell::fromValue(''));
+            }
         }
+        $writer->addRow($logos !== [] ? new Row($logos, 36) : Row::fromValues([SpreadsheetSafe::text($header->organizationName)], 36));
         $writer->addRow(new Row([Cell::fromValue(SpreadsheetSafe::text($definition->title), new Style(fontBold: true, fontSize: 15, fontColor: $primary, fontName: self::FONT))], 22));
         $writer->addRow(Row::fromValuesWithStyle([SpreadsheetSafe::text($definition->description)], new Style(fontItalic: true, fontColor: '555555', fontName: self::FONT)));
         $label = new Style(fontBold: true, fontColor: '444444', fontName: self::FONT, fontSize: 10);

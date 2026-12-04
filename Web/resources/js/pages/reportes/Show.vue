@@ -10,9 +10,7 @@ import {
 } from '@lucide/vue';
 import { computed } from 'vue';
 import ReportController from '@/actions/App/Http/Controllers/Web/Operacion/ReportController';
-import ComboboxField from '@/components/app/ComboboxField.vue';
 import DataTable from '@/components/app/DataTable.vue';
-import DateRangePicker from '@/components/app/DateRangePicker.vue';
 import EmptyState from '@/components/app/EmptyState.vue';
 import FilterBar from '@/components/app/FilterBar.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
@@ -24,16 +22,18 @@ import { formatNumber } from '@/lib/format';
 import { toPaginationMeta } from '@/lib/pagination';
 import type { DataTableColumn } from '@/types';
 import type { ReportShowProps } from '@/types/operacion';
+import CommonFilters from './components/CommonFilters.vue';
 import ExportDialog from './components/ExportDialog.vue';
 import ExportsList from './components/ExportsList.vue';
 import ReportCell from './components/ReportCell.vue';
+import SheetControl from './components/SheetControl.vue';
 
 const props = defineProps<ReportShowProps>();
 
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Operación' },
+            { title: 'Análisis' },
             { title: 'Reportes', href: '/reportes' },
         ],
     },
@@ -41,7 +41,7 @@ defineOptions({
 
 setLayoutProps({
     breadcrumbs: [
-        { title: 'Operación' },
+        { title: 'Análisis' },
         { title: 'Reportes', href: '/reportes' },
         { title: props.report.title },
     ],
@@ -51,6 +51,9 @@ type Row = Record<string, string | number | null>;
 
 const { can } = usePermissions();
 const canExport = computed(() => props.can.export && can('reports.export'));
+const canRegister = computed(
+    () => Boolean(props.can.signed_sheets) && can('reports.signed_sheets'),
+);
 
 const { filters, activeCount, reset, processing } = useFilters(
     {
@@ -63,6 +66,9 @@ const { filters, activeCount, reset, processing } = useFilters(
         employee_id: props.filters.employee_id,
         status: props.filters.status,
         period_unit: props.filters.period_unit ?? null,
+        group: props.filters.group ?? null,
+        employee_ids: props.filters.employee_ids ?? [],
+        employee_status: props.filters.employee_status ?? null,
     },
     {
         only: [
@@ -72,6 +78,7 @@ const { filters, activeCount, reset, processing } = useFilters(
             'needs_employee',
             'filters',
             'exports',
+            'sheet_control',
         ],
         defaults: { from: props.filters.from, to: props.filters.to },
     },
@@ -184,6 +191,7 @@ const help = [
             <ExportDialog
                 :report="report.key"
                 :title="report.title"
+                :primary="report.key === 'lista_semanal' ? 'pdf' : 'xlsx'"
                 :params="filters"
             />
         </template>
@@ -191,40 +199,10 @@ const help = [
 
     <div class="space-y-6">
         <FilterBar :active-count="activeCount" @reset="reset">
-            <DateRangePicker
-                v-model:start="filters.from"
-                v-model:end="filters.to"
-                :clearable="false"
-                class="w-full sm:w-auto"
-            />
-            <SelectField
-                v-if="options.branches.length > 1"
-                v-model="filters.branch_id"
-                :options="options.branches"
-                placeholder="Sucursal"
-                prefix="Sucursal:"
-                clearable
-                class="w-full sm:w-52"
-            />
-            <SelectField
-                v-if="options.departments.length > 0"
-                v-model="filters.department_id"
-                :options="options.departments"
-                placeholder="Departamento"
-                prefix="Depto.:"
-                clearable
-                class="w-full sm:w-52"
-            />
-            <SelectField
-                v-if="
-                    allows('position') && (options.positions ?? []).length > 0
-                "
-                v-model="filters.position_id"
-                :options="options.positions ?? []"
-                placeholder="Puesto"
-                prefix="Puesto:"
-                clearable
-                class="w-full sm:w-48"
+            <CommonFilters
+                v-model="filters"
+                :options="options"
+                require-period
             />
             <SelectField
                 v-if="allows('region') && (options.regions ?? []).length > 0"
@@ -233,7 +211,8 @@ const help = [
                 placeholder="Región"
                 prefix="Región:"
                 clearable
-                class="w-full sm:w-44"
+                compact
+                class="w-auto"
             />
             <SelectField
                 v-if="allows('period_unit')"
@@ -242,26 +221,26 @@ const help = [
                 placeholder="Semanal"
                 prefix="Periodo:"
                 clearable
-                class="w-full sm:w-44"
-            />
-            <ComboboxField
-                v-model="filters.employee_id"
-                :options="options.employees"
-                placeholder="Colaborador"
-                search-placeholder="Nombre o número…"
-                clearable
-                class="w-full sm:w-60"
+                compact
+                class="w-auto"
             />
             <SelectField
                 v-if="options.statuses.length > 0"
                 v-model="filters.status"
                 :options="options.statuses"
-                placeholder="Estado"
-                prefix="Estado:"
+                placeholder="Resultado"
+                prefix="Resultado:"
                 clearable
-                class="w-full sm:w-44"
+                compact
+                class="w-auto"
             />
         </FilterBar>
+
+        <SheetControl
+            v-if="sheet_control"
+            :control="sheet_control"
+            :can-register="canRegister"
+        />
 
         <div
             v-if="sumColumns.length > 0"

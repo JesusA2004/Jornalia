@@ -4,6 +4,7 @@ namespace App\Domain\Reports;
 
 use App\Domain\Attendance\IntegrityChains;
 use App\Domain\Attendance\IntegrityVerifier;
+use App\Domain\Reports\Builders\WeeklySheets;
 use App\Domain\Reports\Dataset\ReportDataset;
 use App\Domain\Reports\Dataset\ReportHeaderFactory;
 use App\Domain\Reports\Definition\ReportDefinition;
@@ -12,6 +13,7 @@ use App\Domain\Reports\Noi\NoiConfig;
 use App\Domain\Reports\Rendering\CsvRenderer;
 use App\Domain\Reports\Rendering\PdfRenderer;
 use App\Domain\Reports\Rendering\ReportRenderer;
+use App\Domain\Reports\Rendering\WeeklySheetPdf;
 use App\Domain\Reports\Rendering\XlsxRenderer;
 use App\Models\IntegrityAnchor;
 use App\Models\Organization;
@@ -32,6 +34,9 @@ final class ReportExporter
         private readonly ReportHeaderFactory $headers,
         private readonly ReportLayoutRegistry $layouts,
         private readonly IntegrityVerifier $verifier,
+        private readonly WeeklySheets $weekly,
+        private readonly WeeklySheetPdf $weeklyPdf,
+        private readonly SignedSheets $signedSheets,
     ) {}
 
     /**
@@ -78,15 +83,29 @@ final class ReportExporter
         $disk->makeDirectory($dir);
         $absolute = $disk->path($path);
 
-        $this->renderer((string) $export->format)->render($dataset, $this->layouts->for($definition), $absolute);
+        if ($definition->builder === 'weekly' && $export->format === 'pdf') {
+            // Lista semanal para firma: una hoja por colaborador y semana; cada hoja
+            // queda registrada (folio y sello) para el control de firma.
+            $sheets = iterator_to_array($this->weekly->sheets($params, $user), false);
+            $this->weeklyPdf->render($sheets, $dataset->header, $absolute);
+            foreach ($sheets as $sheet) {
+                $this->signedSheets->record($sheet, $organization->id, $user, $export);
+            }
+            $rowCount = count($sheets);
+            $dataSha = hash('sha256', implode('|', array_map(fn ($s) => $s['folio'].':'.$s['seal'], $sheets)));
+        } else {
+            $this->renderer((string) $export->format)->render($dataset, $this->layouts->for($definition), $absolute);
+            $rowCount = $dataset->rowCount();
+            $dataSha = $dataset->dataSha256();
+        }
 
         $export->forceFill([
             'status' => 'completed',
             'path' => $path,
             'sha256' => hash_file('sha256', $absolute),
-            'row_count' => $dataset->rowCount(),
+            'row_count' => $rowCount,
             'completed_at' => now(),
-            'parameters' => array_merge((array) $export->parameters, ['data_sha256' => $dataset->dataSha256()]),
+            'parameters' => array_merge((array) $export->parameters, ['data_sha256' => $dataSha]),
         ])->save();
 
         return $export;

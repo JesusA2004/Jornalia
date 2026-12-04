@@ -17,10 +17,10 @@ final class PermissionCatalog
         'vacations' => ['label' => 'Vacaciones', 'actions' => ['view' => 'Ver', 'create' => 'Registrar', 'approve' => 'Aprobar o rechazar', 'adjust' => 'Ajustar saldos']],
         'overtime' => ['label' => 'Horas extraordinarias', 'actions' => ['view' => 'Ver', 'approve' => 'Autorizar']],
         'calendar' => ['label' => 'Calendario', 'actions' => ['view' => 'Ver']],
-        'employees' => ['label' => 'Colaboradores', 'actions' => ['view' => 'Ver', 'create' => 'Dar de alta', 'update' => 'Editar', 'terminate' => 'Dar de baja', 'view_sensitive' => 'Ver identificadores oficiales', 'import' => 'Importar']],
+        'employees' => ['label' => 'Colaboradores', 'actions' => ['view' => 'Ver', 'create' => 'Dar de alta', 'update' => 'Editar', 'terminate' => 'Dar de baja', 'view_sensitive' => 'Ver identificadores oficiales', 'import' => 'Cargar desde People', 'bulk_update' => 'Edición en grupo']],
         'schedules' => ['label' => 'Horarios', 'actions' => ['view' => 'Ver', 'manage' => 'Administrar', 'assign' => 'Asignar', 'approve_changes' => 'Autorizar cambios de horario programados']],
         'devices' => ['label' => 'Dispositivos', 'actions' => ['view' => 'Ver', 'approve' => 'Autorizar', 'revoke' => 'Revocar', 'kiosk' => 'Administrar kioscos de sucursal']],
-        'reports' => ['label' => 'Reportes', 'actions' => ['view' => 'Ver', 'export' => 'Exportar']],
+        'reports' => ['label' => 'Reportes', 'actions' => ['view' => 'Ver', 'export' => 'Exportar', 'signed_sheets' => 'Registrar listas semanales firmadas']],
         'compliance' => ['label' => 'Cumplimiento', 'actions' => ['view' => 'Ver alertas', 'resolve' => 'Atender alertas']],
         'integrity' => ['label' => 'Integridad', 'actions' => ['view' => 'Ver verificación', 'verify' => 'Ejecutar verificación']],
         'communications' => ['label' => 'Comunicados', 'actions' => ['view' => 'Ver comunicados', 'send' => 'Enviar comunicados']],
@@ -29,6 +29,7 @@ final class PermissionCatalog
         'users' => ['label' => 'Usuarios y roles', 'actions' => ['view' => 'Ver', 'manage' => 'Administrar usuarios', 'roles' => 'Administrar roles']],
         'settings' => ['label' => 'Configuración', 'actions' => ['view' => 'Ver', 'manage' => 'Administrar políticas', 'legal' => 'Consultar normativa', 'legal_manage' => 'Editar y verificar normativa (RH)', 'incidences' => 'Catálogo de incidencias (RH)', 'documents' => 'Publicar documentos']],
         'integrations' => ['label' => 'Integraciones', 'actions' => ['view' => 'Ver estado de People', 'sync' => 'Sincronizar con People']],
+        'api_clients' => ['label' => 'Sistemas conectados (API)', 'actions' => ['view' => 'Ver sistemas conectados', 'manage' => 'Dar de alta, rotar y revocar tokens']],
     ];
 
     /**
@@ -45,6 +46,13 @@ final class PermissionCatalog
 
         return $all;
     }
+
+    /**
+     * Administrador general (decisión del dueño, dic-2026): TODOS los permisos,
+     * incluidos usuarios, roles y operación. Sigue sujeto a que nadie autoriza su
+     * propio registro ni lo que capturó, y a la firma obligatoria del colaborador.
+     */
+    public const ROLE_GENERAL_ADMIN = 'Administrador general';
 
     /** Rol de Sistemas: administra la plataforma, nunca autoriza ni rectifica asistencia. */
     public const ROLE_PLATFORM_ADMIN = 'Administrador de plataforma';
@@ -93,6 +101,7 @@ final class PermissionCatalog
         'devices.approve',
         'compliance.resolve',
         'settings.legal_manage', 'settings.incidences',
+        'reports.signed_sheets',
     ];
 
     /**
@@ -110,7 +119,7 @@ final class PermissionCatalog
     public const TWO_FACTOR_REQUIRED = [
         'users.manage', 'users.roles',
         'settings.manage', 'settings.legal_manage', 'settings.incidences',
-        'organization.manage', 'integrations.sync',
+        'organization.manage', 'integrations.sync', 'api_clients.manage',
         'rectifications.validate', 'rectifications.apply_late',
         'employees.terminate', 'devices.kiosk',
     ];
@@ -133,11 +142,13 @@ final class PermissionCatalog
         $operationViews = $view(['dashboard', 'punches', 'locations', 'rectifications', 'incidences', 'vacations', 'overtime', 'calendar', 'employees', 'schedules', 'reports', 'compliance']);
 
         return [
+            // Administrador general: todo el catálogo.
+            self::ROLE_GENERAL_ADMIN => ['*'],
             // Sistemas: configuración técnica, usuarios, organización e integraciones.
             self::ROLE_PLATFORM_ADMIN => [
-                ...$view(['dashboard', 'employees', 'devices', 'reports', 'compliance', 'integrity', 'audit', 'communications', 'organization', 'users', 'settings', 'integrations']),
+                ...$view(['dashboard', 'employees', 'devices', 'reports', 'compliance', 'integrity', 'audit', 'communications', 'organization', 'users', 'settings', 'integrations', 'api_clients']),
                 'users.manage', 'users.roles', 'organization.manage', 'settings.manage', 'settings.legal',
-                'integrations.sync', 'devices.revoke', 'devices.kiosk', 'integrity.verify',
+                'integrations.sync', 'api_clients.manage', 'devices.revoke', 'devices.kiosk', 'integrity.verify',
             ],
             // Operación completa, validación de rectificaciones y normativa; sin administrar usuarios.
             self::ROLE_HR_ADMIN => array_values(array_diff(self::all(), self::USER_ADMINISTRATION)),
@@ -178,13 +189,18 @@ final class PermissionCatalog
 
     /**
      * Separación de funciones: administrar usuarios/roles y, a la vez, autorizar o
-     * rectificar asistencia está prohibido.
+     * rectificar asistencia está prohibido, salvo para el «Administrador general».
      *
      * @param  iterable<string>  $permissions
+     * @param  iterable<string>  $roles  roles del usuario (o el rol que se edita)
      * @return list<string> permisos operativos en conflicto (vacío = sin conflicto)
      */
-    public static function segregationConflicts(iterable $permissions): array
+    public static function segregationConflicts(iterable $permissions, iterable $roles = []): array
     {
+        $roleList = is_array($roles) ? array_values($roles) : iterator_to_array($roles, false);
+        if (in_array(self::ROLE_GENERAL_ADMIN, $roleList, true)) {
+            return [];
+        }
         $list = is_array($permissions) ? array_values($permissions) : iterator_to_array($permissions, false);
         if (array_intersect($list, self::USER_ADMINISTRATION) === []) {
             return [];

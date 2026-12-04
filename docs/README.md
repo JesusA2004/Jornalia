@@ -27,6 +27,7 @@
 |---|---|
 | [api/README.md](api/README.md) | Convenciones, endpoints, firma de marcajes y documentos, kiosco, errores |
 | [api/openapi.yaml](api/openapi.yaml) | Especificación OpenAPI 3.1 (fuente de tipos: `packages/contracts/src/api.ts`) |
+| [api/INTEGRACIONES.md](api/INTEGRACIONES.md) | API para otros sistemas de Mr. Lana: tokens por sistema, scopes, endpoints, límites y webhooks firmados |
 
 ## Legal y cumplimiento
 

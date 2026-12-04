@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Admin;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Legal\HolidayGenerator;
 use App\Domain\Workforce\MexicanStates;
 use App\Http\Requests\Web\Admin\Concerns\OrganizationRules;
 use App\Models\Holiday;
@@ -18,7 +19,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Días festivos (Revisión RH, pantalla 08: «editable por RH»).
+ * Días festivos (Revisión RH, pantalla 08: «editable por RH»; ficha 07).
  *
  *  - Oficiales precargados del art. 74 (globales): NUNCA se eliminan ni se desactivan.
  *    RH puede anotarlos, ajustar el nombre o registrar el día movido por la ley; el
@@ -36,11 +37,16 @@ class HolidayController extends AdminController
 {
     use OrganizationRules;
 
+    /** Código de la jornada electoral federal cargada «Por confirmar». */
+    public const ELECTION_CODE = 'ELECTORAL_FEDERAL';
+
     public function __construct(private readonly AuditLogger $audit) {}
 
     public function index(Request $request): Response
     {
-        $year = (int) $request->integer('year', (int) CarbonImmutable::today()->year);
+        // En diciembre se abre el año siguiente: debe quedar cargado antes del 1 de enero.
+        $today = CarbonImmutable::today();
+        $year = (int) $request->integer('year', $today->month === 12 ? $today->year + 1 : $today->year);
         $year = max(2000, min(2100, $year));
         $org = $this->organizationId();
 
@@ -63,6 +69,7 @@ class HolidayController extends AdminController
                 'created_by' => $h->createdBy?->name,
                 'updated_by' => $h->updatedBy?->name,
                 'deleted' => $h->trashed(),
+                'pending_confirmation' => (bool) $h->pending_confirmation,
             ]);
 
         $years = Holiday::query()->effectiveFor($org)
@@ -72,7 +79,7 @@ class HolidayController extends AdminController
 
         return Inertia::render('configuracion/Holidays', [
             'year' => $year,
-            'years' => array_values(array_unique([...$years, $year, (int) CarbonImmutable::today()->year])),
+            'years' => array_values(array_unique([...$years, $year, (int) $today->year])),
             'holidays' => $holidays->values(),
             'work_centers' => WorkCenter::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'state_code'])
                 ->map(fn (WorkCenter $w) => ['value' => (string) $w->id, 'label' => $w->name, 'description' => MexicanStates::ALL[$w->state_code ?? ''] ?? null])->values(),
@@ -103,6 +110,68 @@ class HolidayController extends AdminController
             'kind' => $holiday->kind, 'work_center_id' => $holiday->work_center_id, 'reason' => $holiday->change_reason,
         ], after: $this->snapshot($holiday));
         $this->toast('Festivo agregado.');
+
+        return back();
+    }
+
+    /**
+     * «Cargar días oficiales LFT» del año: los del art. 74 (globales, idempotente) y,
+     * en año de elección federal, la jornada electoral «Por confirmar» de la organización.
+     */
+    public function loadOfficial(Request $request, HolidayGenerator $generator): RedirectResponse
+    {
+        $year = (int) $request->validate(['year' => ['required', 'integer', 'min:2020', 'max:2100']], [], ['year' => 'año'])['year'];
+        $org = $this->organizationId();
+
+        $created = $generator->generate($generator->officialRules(), $year, $year);
+
+        $election = $generator->federalElectionDay($year);
+        if ($election !== null) {
+            $exists = Holiday::query()->withTrashed()->whereYear('date', $year)
+                ->where('code', self::ELECTION_CODE)
+                ->where(fn ($q) => $q->whereNull('organization_id')->orWhere('organization_id', $org))
+                ->exists();
+            if (! $exists) {
+                $holiday = Holiday::query()->create([
+                    'organization_id' => $org,
+                    'work_center_id' => null,
+                    'date' => $election->toDateString(),
+                    'code' => self::ELECTION_CODE,
+                    'name' => 'Jornada electoral federal',
+                    'kind' => Holiday::KIND_OFFICIAL,
+                    'is_mandatory_rest' => true,
+                    'pending_confirmation' => true,
+                    'legal_basis' => 'LFT art. 74 fr. IX',
+                    'change_reason' => 'Fecha conforme a la ley electoral; se confirma con la publicación oficial.',
+                    'created_by' => $request->user()?->id,
+                    'updated_by' => $request->user()?->id,
+                ]);
+                $this->audit->log('holiday.created', $holiday, "Festivo agregado por confirmar: {$holiday->name} ({$holiday->date->format('d/m/Y')})", [
+                    'kind' => $holiday->kind, 'pending_confirmation' => true,
+                ], after: $this->snapshot($holiday));
+                $created++;
+            }
+        }
+
+        $this->audit->log('holiday.official_loaded', null, "Días oficiales LFT cargados para {$year}", ['year' => $year, 'created' => $created]);
+        $this->toast($created > 0 ? "Días oficiales de {$year} cargados." : "Los días oficiales de {$year} ya estaban cargados.");
+
+        return to_route('configuracion.holidays', ['year' => $year]);
+    }
+
+    /**
+     * Confirma un festivo «Por confirmar» (p. ej. jornada electoral publicada): desde
+     * ese momento se aplica en la asistencia. Con bitácora.
+     */
+    public function confirm(Request $request, Holiday $holiday): RedirectResponse
+    {
+        $this->ensureOwn($holiday);
+        $this->authorizeKind($request, $holiday->kind);
+        abort_unless($holiday->pending_confirmation, 422, 'El festivo ya está confirmado.');
+
+        $holiday->forceFill(['pending_confirmation' => false, 'updated_by' => $request->user()?->id])->save();
+        $this->audit->log('holiday.confirmed', $holiday, "Festivo confirmado: {$holiday->name} ({$holiday->date->format('d/m/Y')})");
+        $this->toast('Festivo confirmado.');
 
         return back();
     }
@@ -276,6 +345,7 @@ class HolidayController extends AdminController
             'notes' => ['nullable', 'string', 'max:255'],
             // Los días obligatorios exigen motivo al crearse o cambiar (bitácora).
             'change_reason' => [$official ? 'required' : 'nullable', 'string', 'min:5', 'max:255'],
+            'pending_confirmation' => ['nullable', 'boolean'],
         ], [
             'work_center_id.required' => 'Un festivo local requiere el centro de trabajo al que aplica.',
             'legal_basis.required' => 'Indica el fundamento (p. ej. LFT art. 74 fr. IX, jornada electoral).',
@@ -295,6 +365,7 @@ class HolidayController extends AdminController
         $data['date'] = CarbonImmutable::parse($data['date'])->toDateString();
         $data['notes'] ??= null;
         $data['change_reason'] ??= null;
+        $data['pending_confirmation'] = (bool) ($data['pending_confirmation'] ?? false);
 
         return $data;
     }
@@ -322,6 +393,7 @@ class HolidayController extends AdminController
             'name' => $holiday->name,
             'kind' => $holiday->kind,
             'is_mandatory_rest' => (bool) $holiday->is_mandatory_rest,
+            'pending_confirmation' => (bool) $holiday->pending_confirmation,
             'work_center_id' => $holiday->work_center_id,
             'legal_basis' => $holiday->legal_basis,
             'notes' => $holiday->notes,

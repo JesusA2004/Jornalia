@@ -17,13 +17,15 @@
         #page-header { position: fixed; top: -78pt; left: 0; right: 0; height: 62pt; }
         #page-header table { width: 100%; border-collapse: collapse; }
         #page-header td { vertical-align: middle; padding: 0; }
-        .logo { height: 34pt; }
-        .org { font-size: 9pt; font-weight: bold; color: #111827; }
-        .doc-title { font-size: 12.5pt; font-weight: bold; color: {{ $primary }}; margin-top: 1pt; }
+        .logo { height: 26pt; }
+        .logo-sys { height: 21pt; margin-left: 6pt; }
+        .addr { font-size: 7.4pt; color: #374151; margin-top: 1pt; }
+        .org { font-size: 8pt; font-weight: bold; color: #111827; }
+        .doc-title { font-size: 9.5pt; font-weight: bold; color: #0f3f3f; margin-bottom: 1pt; }
         .meta-right { text-align: right; font-size: 7pt; color: #4b5563; line-height: 1.45; }
         .meta-right strong { color: #111827; }
         .rule { height: 2.2pt; background: {{ $primary }}; margin-top: 5pt; }
-        .rule-accent { height: 0.8pt; background: {{ $accent }}; margin-top: 1.2pt; }
+        .rule-accent { height: 2pt; background: {{ $accent }}; margin-top: 6pt; }
 
         .info { width: 100%; border-collapse: collapse; margin: 0 0 8pt; border: 0.6pt solid #d6dedc; }
         .info td { padding: 3pt 5pt; vertical-align: top; font-size: 7.2pt; border-bottom: 0.4pt solid #e5ebea; word-wrap: break-word; }
@@ -67,25 +69,27 @@
 <div id="page-header">
     <table>
         <tr>
-            <td style="width: 24%">
+            <td style="width: 30%; white-space: nowrap">
                 @if ($logo)
-                    <img src="{{ $logo }}" class="logo" alt="Logotipo">
+                    <img src="{{ $logo }}" class="logo" alt="Mr. Lana">
                 @else
-                    <div class="org">{{ $header->organizationName }}</div>
+                    <span class="org">{{ $header->organizationName }}</span>
+                @endif
+                @if ($systemLogo)
+                    <img src="{{ $systemLogo }}" class="logo logo-sys" alt="Mr. Clock">
                 @endif
             </td>
-            <td style="width: 46%">
-                <div class="org">{{ $header->legalName }}</div>
-                <div class="doc-title">{{ $definition->title }}</div>
+            <td style="width: 44%; padding-left: 8pt">
+                <div class="org">{{ mb_strtoupper($header->legalName) }}</div>
+                <div class="addr">RFC {{ $header->rfc ?? 'Sin capturar' }}@if ($header->fiscalAddress) · {{ $header->fiscalAddress }}@endif</div>
             </td>
-            <td style="width: 30%" class="meta-right">
-                Folio <strong>{{ $header->folio ?? 'Vista previa' }}</strong><br>
-                Periodo <strong>{{ $header->period }}</strong><br>
-                RFC <strong>{{ $header->rfc ?? 'Sin capturar' }}</strong>
+            <td style="width: 26%" class="meta-right">
+                <div class="doc-title">{{ mb_strtoupper($definition->title) }}</div>
+                Periodo {{ $header->period }}<br>
+                Folio <strong>{{ $header->folio ?? 'Vista previa' }}</strong>
             </td>
         </tr>
     </table>
-    <div class="rule"></div>
     <div class="rule-accent"></div>
 </div>
 

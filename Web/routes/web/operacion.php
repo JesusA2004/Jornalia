@@ -91,6 +91,10 @@ Route::middleware('can:reports.view')->prefix('reportes')->name('reportes.')->gr
     Route::get('/', [ReportController::class, 'index'])->name('index');
     Route::post('exportar', [ReportController::class, 'export'])->middleware(['can:reports.export', 'throttle:20,1'])->name('export');
     Route::get('descargas/{export}', [ReportController::class, 'download'])->whereNumber('export')->middleware('can:reports.export')->name('download');
+    // Lista semanal para firma: control de listas entregadas firmadas (escaneo).
+    Route::post('listas-semanales/{sheet}/firmada', [ReportController::class, 'registerSigned'])->whereNumber('sheet')
+        ->middleware(['can:reports.signed_sheets', 'throttle:30,1'])->name('listas.signed');
+    Route::get('listas-semanales/{sheet}/escaneo', [ReportController::class, 'signedScan'])->whereNumber('sheet')->name('listas.scan');
     Route::get('{report}', [ReportController::class, 'show'])->where('report', '[a-z_]+')->name('show');
 });
 

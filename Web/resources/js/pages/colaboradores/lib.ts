@@ -52,6 +52,8 @@ export const CONFLICT_LABELS: Record<string, string> = {
     duplicate_in_file: 'Repetido en archivo',
     invalid: 'Dato inválido',
     unknown_reference: 'Referencia desconocida',
+    incomplete: 'Información incompleta',
+    database: 'No se pudo guardar',
     source_error: 'Error de origen',
 };
 

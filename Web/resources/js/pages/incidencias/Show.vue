@@ -71,6 +71,33 @@ const details = computed<KeyValueItem[]>(() => [
         value: `${i.value.days} ${i.value.days === 1 ? 'día' : 'días'}${i.value.minutes ? ` · ${i.value.minutes} min` : ''}`,
     },
     { key: 'source', label: 'Origen', value: i.value.source_label },
+    ...(i.value.authorized_arrival
+        ? [
+              {
+                  key: 'arrival',
+                  label: 'Hora autorizada de llegada',
+                  value: i.value.authorized_arrival,
+              },
+          ]
+        : []),
+    ...(i.value.authorized_departure
+        ? [
+              {
+                  key: 'departure',
+                  label: 'Hora autorizada de salida',
+                  value: i.value.authorized_departure,
+              },
+          ]
+        : []),
+    ...(i.value.authorizer
+        ? [
+              {
+                  key: 'authorizer',
+                  label: 'Persona que autoriza',
+                  value: i.value.authorizer,
+              },
+          ]
+        : []),
     ...(i.value.folio
         ? [{ key: 'folio', label: 'Folio IMSS', value: i.value.folio }]
         : []),

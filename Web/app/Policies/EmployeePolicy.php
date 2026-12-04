@@ -69,4 +69,13 @@ class EmployeePolicy
     {
         return $user->can('employees.import');
     }
+
+    /**
+     * «Edición en grupo»: cambiar horario, sucursal, departamento o grupo de varios
+     * colaboradores en una acción. El alcance por colaborador lo impone AccessScope.
+     */
+    public function bulkUpdate(User $user): bool
+    {
+        return $user->can('employees.bulk_update');
+    }
 }

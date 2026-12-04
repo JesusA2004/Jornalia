@@ -80,6 +80,20 @@ final class HolidayGenerator
         };
     }
 
+    /**
+     * Jornada electoral federal ordinaria: primer domingo de junio de cada tres años
+     * desde 2021 (LGIPE art. 22; LFT art. 74 fr. IX). Se carga «Por confirmar»: sólo
+     * se aplica cuando RH la confirma con la publicación oficial.
+     */
+    public function federalElectionDay(int $year): ?CarbonImmutable
+    {
+        if ($year < 2021 || ($year - 2021) % 3 !== 0) {
+            return null;
+        }
+
+        return $this->nthWeekday($year, 6, 7, 1);
+    }
+
     private function nthWeekday(int $year, int $month, int $isoWeekday, int $nth): CarbonImmutable
     {
         $first = CarbonImmutable::create($year, $month, 1);

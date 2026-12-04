@@ -6,6 +6,7 @@ use App\Domain\Reports\Builders\AttendanceAggregates;
 use App\Domain\Reports\Builders\AttendanceDays;
 use App\Domain\Reports\Builders\EvidenceReport;
 use App\Domain\Reports\Builders\OvertimeReport;
+use App\Domain\Reports\Builders\WeeklySheets;
 use App\Domain\Reports\Definition\ReportDefinition;
 use App\Domain\Reports\Noi\NoiExport;
 use App\Models\User;
@@ -27,6 +28,7 @@ final class ReportSources
         private readonly EvidenceReport $evidence,
         private readonly NoiExport $noi,
         private readonly OvertimeReport $overtime,
+        private readonly WeeklySheets $weekly,
     ) {}
 
     /**
@@ -56,6 +58,7 @@ final class ReportSources
                 default => 'all',
             }),
             'evidence' => fn () => $this->evidence->rows($p, $user),
+            'weekly' => fn () => $this->weekly->rows($p, $user),
             'noi' => fn () => $this->noi->rows($p, $user),
             default => throw new InvalidArgumentException("Constructor de reporte desconocido: {$d->builder}"),
         };
@@ -68,6 +71,9 @@ final class ReportSources
     {
         if ($d->builder === 'records') {
             return $this->queries->build((string) $d->options['query'], $p, $user)['query']->getCountForPagination();
+        }
+        if ($d->builder === 'weekly') {
+            return $this->weekly->estimate($p, $user);
         }
 
         return $this->days->estimate($p, $user);

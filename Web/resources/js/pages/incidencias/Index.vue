@@ -5,9 +5,10 @@ import {
     Paperclip,
     Plus,
     RefreshCcw,
+    TriangleAlert,
     Workflow,
 } from '@lucide/vue';
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import IncidenceController from '@/actions/App/Http/Controllers/Web/Operacion/IncidenceController';
 import {
     ComboboxField,
@@ -34,7 +35,7 @@ import {
     sortFromQuery,
 } from '../rectificaciones/components/shared';
 import AbsenceTabs from './components/AbsenceTabs.vue';
-import IncidenceFormSheet from './components/IncidenceFormSheet.vue';
+import NewIncidenceDialog from './components/NewIncidenceDialog.vue';
 
 defineOptions({
     layout: {
@@ -87,7 +88,14 @@ const columns: DataTableColumn<IncidenceRow>[] = [
 const categoryDot = (category: string | null | undefined) =>
     legendDotClass(incidenceLegendKey(category));
 
-const sheetOpen = ref(false);
+const dialogOpen = ref(false);
+
+/* Prellenado desde otras pantallas: `?nueva=1&employee=…&date=…&kind=…`. */
+onMounted(() => {
+    if (props.can.create && props.prefill?.open) {
+        dialogOpen.value = true;
+    }
+});
 
 const help: HelpStep[] = [
     {
@@ -127,11 +135,11 @@ const help: HelpStep[] = [
     <PageHeader
         title="Incidencias"
         description="Permisos, faltas e incapacidades."
-        :icon="ClipboardList"
+        :icon="TriangleAlert"
         :help="help"
     >
         <template #actions>
-            <Button v-if="can.create" @click="sheetOpen = true">
+            <Button v-if="can.create" @click="dialogOpen = true">
                 <Plus aria-hidden="true" />
                 Nueva incidencia
             </Button>
@@ -304,10 +312,11 @@ const help: HelpStep[] = [
         </DataTable>
     </div>
 
-    <IncidenceFormSheet
+    <NewIncidenceDialog
         v-if="can.create"
-        v-model:open="sheetOpen"
-        :employees="options.employees"
+        v-model:open="dialogOpen"
         :types="options.types"
+        :data="form"
+        :prefill="prefill"
     />
 </template>

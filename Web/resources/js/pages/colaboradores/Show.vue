@@ -150,7 +150,14 @@ const assignmentItems = (a: Assignment | null): KeyValueItem[] => [
     { key: 'branch', label: 'Sucursal', value: a?.branch },
     { key: 'center', label: 'Centro de trabajo', value: a?.work_center },
     { key: 'department', label: 'Departamento', value: a?.department },
+    {
+        key: 'subdepartment',
+        label: 'Subdepartamento',
+        value: a?.subdepartment,
+    },
+    { key: 'area', label: 'Área', value: a?.area },
     { key: 'position', label: 'Puesto', value: a?.position },
+    { key: 'group', label: 'Grupo', value: a?.group },
     { key: 'schedule', label: 'Horario', value: a?.schedule },
     { key: 'supervisor', label: 'Supervisor', value: a?.supervisor },
     {
@@ -210,7 +217,9 @@ function assignmentTimeline(assignments: Assignment[]): TimelineItem[] {
         const isFuture = a.effective_from > today;
         const parts = [
             a.branch,
+            a.department,
             a.position,
+            a.group ? `Grupo ${a.group}` : null,
             a.schedule ? `Horario ${a.schedule}` : null,
         ].filter(Boolean);
 

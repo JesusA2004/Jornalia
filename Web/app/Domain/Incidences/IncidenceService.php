@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 
 /**
  * Registro y resolución de incidencias (PDF pantalla 06). Las incidencias no
@@ -49,13 +50,15 @@ final class IncidenceService
     ) {}
 
     /**
-     * @param  array{incidence_type_id:int, starts_on:string, ends_on:string, reason:?string, minutes?:?int, folio?:?string, proposed_time?:?string}  $data
+     * @param  array{incidence_type_id:int, starts_on:string, ends_on:string, reason:?string, minutes?:?int, folio?:?string, proposed_time?:?string, authorized_arrival?:?string, authorized_departure?:?string, authorizer_user_id?:int|string|null}  $data
      * @param  UploadedFile|list<UploadedFile>|null  $evidence
      * @param  bool  $onBehalf  registrada por un responsable (permiso incidences.create)
+     * @param  UploadedFile|list<UploadedFile>|null  $st7  formato ST-7 (incapacidad por riesgo de trabajo)
      */
-    public function submit(User $requester, Employee $employee, array $data, UploadedFile|array|null $evidence = null, bool $onBehalf = false): Incidence
+    public function submit(User $requester, Employee $employee, array $data, UploadedFile|array|null $evidence = null, bool $onBehalf = false, UploadedFile|array|null $st7 = null): Incidence
     {
         $files = array_values(array_filter(is_array($evidence) ? $evidence : [$evidence], fn ($f) => $f instanceof UploadedFile));
+        $st7Files = array_values(array_filter(is_array($st7) ? $st7 : [$st7], fn ($f) => $f instanceof UploadedFile));
 
         if ($onBehalf && ! ($requester->can('incidences.create') && $this->scope->canAccessEmployee($requester, $employee))) {
             throw new AuthorizationException('No puedes registrar incidencias para este colaborador.');
@@ -85,13 +88,26 @@ final class IncidenceService
             $label = IncidenceCatalog::EVIDENCE_KINDS[$type->evidence_kind ?? ''] ?? 'la evidencia';
             throw ValidationException::withMessages(['evidence' => "Adjunta {$label}."]);
         }
-        $folio = isset($data['folio']) ? strtoupper(trim((string) $data['folio'])) : null;
-        if ($type->requires_folio && ($folio === null || preg_match('/^[A-Z0-9\-]{4,40}$/', $folio) !== 1)) {
+        $folio = isset($data['folio']) ? preg_replace('/\s+/', ' ', strtoupper(trim((string) $data['folio']))) : null;
+        $folio = $folio === '' ? null : $folio;
+        if ($type->requires_folio && ($folio === null || preg_match('/^[A-Z0-9][A-Z0-9 \-]{3,39}$/', $folio) !== 1)) {
             throw ValidationException::withMessages(['folio' => 'Indica el folio IMSS de la incapacidad.']);
         }
+        // Riesgo de trabajo: además del certificado, el formato ST-7.
+        if ($type->code === IncidenceCatalog::WORK_RISK_CODE && $st7Files === []) {
+            throw ValidationException::withMessages(['st7' => 'Adjunta el formato ST-7 del riesgo de trabajo.']);
+        }
+        $days = (int) $from->diffInDays($to) + 1;
+        if ($type->max_days !== null && $days > $type->max_days) {
+            throw ValidationException::withMessages(['ends_on' => $type->code === 'FALTA_SANCION'
+                ? 'La suspensión no puede exceder '.IncidenceCatalog::SANCTION_MAX_DAYS.' días (LFT art. 423, fr. X).'
+                : "Este tipo admite como máximo {$type->max_days} días."]);
+        }
+        [$arrival, $departure] = $this->authorizedTimes($type, $data);
+        $authorizer = $this->resolveAuthorizer($requester, $employee, $data['authorizer_user_id'] ?? null);
 
         if ($type->isOmission()) {
-            return $this->submitOmission($requester, $employee, $type, $from, $to, $data, $files, $onBehalf);
+            return $this->submitOmission($requester, $employee, $type, $from, $to, $data, $files, $onBehalf, $authorizer);
         }
 
         $overlap = Incidence::query()->where('employee_id', $employee->id)
@@ -102,7 +118,7 @@ final class IncidenceService
             throw ValidationException::withMessages(['starts_on' => 'Ya existe una incidencia de este tipo en esas fechas.']);
         }
 
-        return DB::transaction(function () use ($requester, $employee, $type, $from, $to, $data, $files, $onBehalf, $folio) {
+        return DB::transaction(function () use ($requester, $employee, $type, $from, $to, $data, $files, $st7Files, $onBehalf, $folio, $arrival, $departure, $authorizer) {
             $incidence = Incidence::query()->create([
                 'organization_id' => $employee->organization_id,
                 'employee_id' => $employee->id,
@@ -110,18 +126,29 @@ final class IncidenceService
                 'starts_on' => $from->toDateString(),
                 'ends_on' => $to->toDateString(),
                 'minutes' => $data['minutes'] ?? null,
+                'authorized_arrival' => $arrival,
+                'authorized_departure' => $departure,
                 'reason' => $data['reason'] ?? null,
                 'folio' => $folio,
                 'source' => $onBehalf ? 'manager' : 'employee',
                 'status' => $type->requires_approval ? ApprovalStatus::Pending : ApprovalStatus::Approved,
                 'requested_by' => $requester->id,
+                'authorizer_user_id' => $authorizer?->id,
             ]);
 
             foreach ($files as $file) {
                 $this->attach($incidence, $file, $requester);
             }
+            foreach ($st7Files as $file) {
+                $this->attach($incidence, $file, $requester, 'st7');
+            }
 
-            $this->audit->log('incidence.submitted', $incidence, "Incidencia registrada: {$type->name}", ['folio' => $folio]);
+            $this->audit->log('incidence.submitted', $incidence, "Incidencia registrada: {$type->name}", array_filter([
+                'folio' => $folio,
+                'authorized_arrival' => $arrival,
+                'authorized_departure' => $departure,
+                'authorizer_user_id' => $authorizer?->id,
+            ], fn ($v) => $v !== null));
 
             if (! $type->requires_approval) {
                 $this->recompute($incidence);
@@ -138,7 +165,7 @@ final class IncidenceService
      * @param  array<string, mixed>  $data
      * @param  list<UploadedFile>  $files
      */
-    private function submitOmission(User $requester, Employee $employee, IncidenceType $type, CarbonImmutable $from, CarbonImmutable $to, array $data, array $files, bool $onBehalf): Incidence
+    private function submitOmission(User $requester, Employee $employee, IncidenceType $type, CarbonImmutable $from, CarbonImmutable $to, array $data, array $files, bool $onBehalf, ?User $authorizer = null): Incidence
     {
         if (! $from->isSameDay($to)) {
             throw ValidationException::withMessages(['ends_on' => 'La omisión de checada es de un solo día.']);
@@ -151,7 +178,7 @@ final class IncidenceService
             ? CarbonImmutable::parse($from->toDateString().' '.$time, $this->schedules->timezoneFor($employee))->utc()
             : CarbonImmutable::parse($time)->utc();
 
-        return DB::transaction(function () use ($requester, $employee, $type, $from, $data, $files, $onBehalf, $proposed) {
+        return DB::transaction(function () use ($requester, $employee, $type, $from, $data, $files, $onBehalf, $proposed, $authorizer) {
             $incidence = Incidence::query()->create([
                 'organization_id' => $employee->organization_id,
                 'employee_id' => $employee->id,
@@ -162,6 +189,7 @@ final class IncidenceService
                 'source' => $onBehalf ? 'manager' : 'employee',
                 'status' => ApprovalStatus::Pending,
                 'requested_by' => $requester->id,
+                'authorizer_user_id' => $authorizer?->id,
             ]);
             foreach ($files as $file) {
                 $this->attach($incidence, $file, $requester);
@@ -264,7 +292,96 @@ final class IncidenceService
         return $incidence;
     }
 
-    public function attach(Incidence $incidence, UploadedFile $file, User $user): Attachment
+    /**
+     * Catálogo «Persona que autoriza»: usuarios activos de la organización con permiso
+     * de autorizar incidencias (jefe inmediato o RH). Nunca quien captura ni el
+     * administrador de plataforma (separación de funciones).
+     *
+     * @return list<array{value:string, label:string, description:?string}>
+     */
+    public function authorizerOptions(User $requester, int $organizationId): array
+    {
+        try {
+            $users = User::permission(['incidences.approve', 'incidences.validate'])
+                ->whereHas('organizations', fn ($q) => $q->where('organizations.id', $organizationId)->where('organization_user.status', 'active'))
+                ->where('is_super_admin', false)
+                ->whereKeyNot($requester->id)
+                ->with('roles:id,name')
+                ->orderBy('name')->limit(200)->get(['id', 'name']);
+        } catch (PermissionDoesNotExist) {
+            return [];
+        }
+
+        return array_values($users->map(fn (User $u) => [
+            'value' => (string) $u->id,
+            'label' => (string) $u->name,
+            'description' => $u->roles->pluck('name')->first(),
+        ])->all());
+    }
+
+    /**
+     * Valida a la persona que autoriza: activa en la organización, con permiso de
+     * autorizar incidencias, con alcance sobre el colaborador y distinta de quien
+     * captura y del propio colaborador.
+     */
+    private function resolveAuthorizer(User $requester, Employee $employee, int|string|null $id): ?User
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+        $user = User::query()->whereKey((int) $id)
+            ->whereHas('organizations', fn ($q) => $q->where('organizations.id', $employee->organization_id)->where('organization_user.status', 'active'))
+            ->first();
+        $fail = fn (string $message) => throw ValidationException::withMessages(['authorizer_user_id' => $message]);
+
+        if ($user === null) {
+            $fail('Selecciona a la persona que autoriza.');
+        }
+        if ($user->id === $requester->id || $user->id === $employee->user_id) {
+            $fail('Nadie autoriza su propio registro ni lo que capturó.');
+        }
+        if ($user->is_super_admin || ! ($user->can('incidences.approve') || $user->can('incidences.validate'))) {
+            $fail('Esa persona no autoriza incidencias.');
+        }
+        if (! $this->scope->canAccessEmployee($user, $employee)) {
+            $fail('Esa persona no autoriza incidencias de este colaborador.');
+        }
+
+        return $user;
+    }
+
+    /**
+     * Hora autorizada de llegada y/o salida de un permiso por hora (HH:MM local).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{0:?string, 1:?string}
+     */
+    private function authorizedTimes(IncidenceType $type, array $data): array
+    {
+        if (! $type->isTimePermission()) {
+            return [null, null];
+        }
+        $read = function (string $key, bool $needed, string $label) use ($data): ?string {
+            if (! $needed) {
+                return null;
+            }
+            $value = trim((string) ($data[$key] ?? ''));
+            if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) !== 1) {
+                throw ValidationException::withMessages([$key => "Indica la {$label} (HH:MM)."]);
+            }
+
+            return $value;
+        };
+        $arrival = $read('authorized_arrival', $type->needsArrival(), 'hora autorizada de llegada');
+        $departure = $read('authorized_departure', $type->needsDeparture(), 'hora autorizada de salida');
+        if ($arrival !== null && $departure !== null && $departure <= $arrival) {
+            throw ValidationException::withMessages(['authorized_departure' => 'La hora de salida debe ser posterior a la de llegada.']);
+        }
+
+        return [$arrival, $departure];
+    }
+
+    public function attach(Incidence $incidence, UploadedFile $file, User $user, string $category = 'evidence'): Attachment
     {
         $path = (string) $file->store("evidence/{$incidence->organization_id}/incidences", 'local');
 
@@ -272,7 +389,7 @@ final class IncidenceService
             'organization_id' => $incidence->organization_id,
             'attachable_type' => $incidence->getMorphClass(),
             'attachable_id' => $incidence->id,
-            'category' => 'evidence',
+            'category' => $category,
             'disk' => 'local',
             'path' => $path,
             'original_name' => Str::limit($file->getClientOriginalName(), 250, ''),

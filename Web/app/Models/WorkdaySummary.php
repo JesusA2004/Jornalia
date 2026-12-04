@@ -35,6 +35,22 @@ class WorkdaySummary extends Model
         ];
     }
 
+    /** @var array<string, string> Resultado del día cuando un permiso por hora justifica el retardo o la salida. */
+    public const JUSTIFICATION_LABELS = [
+        'late' => 'Retardo justificado',
+        'early' => 'Salida anticipada justificada',
+        'late_early' => 'Retardo y salida justificados',
+    ];
+
+    /**
+     * Resultado del día para mostrar: el estado calculado o, si un permiso aprobado
+     * justificó el retardo o la salida anticipada, «Retardo justificado».
+     */
+    public function resultLabel(): string
+    {
+        return self::JUSTIFICATION_LABELS[$this->justification ?? ''] ?? ($this->status?->label() ?? '');
+    }
+
     /**
      * @return BelongsTo<Employee, $this>
      */

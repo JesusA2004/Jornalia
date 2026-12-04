@@ -3,6 +3,7 @@
 namespace App\Domain\Reports\Builders;
 
 use App\Domain\Reports\ReportParameters;
+use App\Domain\Reports\Support\EmployeeGroups;
 use App\Domain\Security\AccessScope;
 use App\Models\Employee;
 use App\Models\User;
@@ -31,11 +32,16 @@ final class ScopedEmployees
         $from = $p->from->toDateString();
         $to = $p->to->toDateString();
 
+        $group = $p->group !== null ? EmployeeGroups::employeeIds($p->group, $from, $to) : null;
         $q = Employee::query()->withTrashed()->select('employees.*');
         $this->scope->applyToEmployees($q, $user);
 
         return $q
             ->when($p->employeeId, fn (Builder $w) => $w->whereKey($p->employeeId))
+            ->when($p->employeeIds !== [], fn (Builder $w) => $w->whereIn('employees.id', $p->employeeIds))
+            ->when($p->employeeStatus === 'active', fn (Builder $w) => $w->where('employees.status', 'active')->whereNull('employees.deleted_at'))
+            ->when($p->employeeStatus === 'inactive', fn (Builder $w) => $w->where(fn ($s) => $s->where('employees.status', '!=', 'active')->orWhereNotNull('employees.deleted_at')))
+            ->when($group !== null, fn (Builder $w) => $w->whereIn('employees.id', $group))
             ->whereExists(function (QueryBuilder $sub) use ($p, $from, $to) {
                 $sub->selectRaw('1')->from('employments as em')
                     ->whereColumn('em.employee_id', 'employees.id')

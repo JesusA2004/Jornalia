@@ -8,6 +8,7 @@ import type {
     AssignmentField,
     AssignmentModel,
     EmployeeFormOptions,
+    LinkedOption,
 } from '../types';
 
 /**
@@ -43,6 +44,44 @@ const positions = computed<SelectOption[]>(() => {
 
     return filtered.length ? filtered : props.options.positions;
 });
+
+/** Subdepartamentos y áreas del departamento elegido (todos si no hay). */
+const byDepartment = (list: LinkedOption[] | undefined) =>
+    computed<SelectOption[]>(() => {
+        const dept = model.value.department_id;
+        const options = list ?? [];
+
+        return dept
+            ? options.filter(
+                  (o) => !o.department_id || o.department_id === dept,
+              )
+            : options;
+    });
+
+const subdepartments = byDepartment(props.options.subdepartments);
+const areas = byDepartment(props.options.areas);
+
+// Al cambiar de departamento se limpian subdepartamento y área que no le pertenecen.
+watch(
+    () => model.value.department_id,
+    () => {
+        if (
+            model.value.subdepartment_id &&
+            !subdepartments.value.some(
+                (o) => o.value === model.value.subdepartment_id,
+            )
+        ) {
+            model.value.subdepartment_id = null;
+        }
+
+        if (
+            model.value.area_id &&
+            !areas.value.some((o) => o.value === model.value.area_id)
+        ) {
+            model.value.area_id = null;
+        }
+    },
+);
 
 // Al elegir sucursal, propone su centro de trabajo.
 watch(
@@ -112,6 +151,40 @@ watch(
         </FormField>
 
         <FormField
+            v-if="show('subdepartment_id')"
+            label="Subdepartamento"
+            :error="errors.subdepartment_id"
+            v-slot="{ id, invalid }"
+        >
+            <ComboboxField
+                :id="id"
+                v-model="model.subdepartment_id"
+                :options="subdepartments"
+                placeholder="Sin subdepartamento"
+                empty-text="Sin subdepartamentos en People."
+                :invalid="invalid"
+                clearable
+            />
+        </FormField>
+
+        <FormField
+            v-if="show('area_id')"
+            label="Área"
+            :error="errors.area_id"
+            v-slot="{ id, invalid }"
+        >
+            <ComboboxField
+                :id="id"
+                v-model="model.area_id"
+                :options="areas"
+                placeholder="Sin área"
+                empty-text="Sin áreas en People."
+                :invalid="invalid"
+                clearable
+            />
+        </FormField>
+
+        <FormField
             v-if="show('position_id')"
             label="Puesto"
             :error="errors.position_id"
@@ -122,6 +195,23 @@ watch(
                 v-model="model.position_id"
                 :options="positions"
                 placeholder="Sin puesto"
+                :invalid="invalid"
+                clearable
+            />
+        </FormField>
+
+        <FormField
+            v-if="show('employee_group_id')"
+            label="Grupo"
+            :error="errors.employee_group_id"
+            v-slot="{ id, invalid }"
+        >
+            <ComboboxField
+                :id="id"
+                v-model="model.employee_group_id"
+                :options="options.groups ?? []"
+                placeholder="Sin grupo"
+                empty-text="Sin grupos en People."
                 :invalid="invalid"
                 clearable
             />

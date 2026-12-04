@@ -23,7 +23,14 @@ final readonly class ReportParameters
         public ?int $positionId = null,
         public ?string $region = null,
         public string $periodUnit = 'week',
+        /** @var list<int> Selección múltiple de colaboradores (vacía = todos los del alcance). */
+        public array $employeeIds = [],
+        public ?string $group = null,
+        /** Estado del colaborador: `active` (activos) o `inactive` (bajas e inactivos). */
+        public ?string $employeeStatus = null,
     ) {}
+
+    public const EMPLOYEE_STATUSES = ['active', 'inactive'];
 
     /**
      * @param  array<string, mixed>  $data
@@ -42,6 +49,13 @@ final readonly class ReportParameters
             $from = $to->subDays($limit);
         }
         $unit = (string) ($data['period_unit'] ?? 'week');
+        $ids = $data['employee_ids'] ?? [];
+        if (is_string($ids)) {
+            $ids = explode(',', $ids);
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids), fn (int $id) => $id > 0)));
+        sort($ids);
+        $employeeStatus = (string) ($data['employee_status'] ?? '');
 
         return new self(
             from: $from,
@@ -55,6 +69,9 @@ final readonly class ReportParameters
             positionId: ! empty($data['position_id']) ? (int) $data['position_id'] : null,
             region: ! empty($data['region']) ? (string) $data['region'] : null,
             periodUnit: in_array($unit, self::PERIOD_UNITS, true) ? $unit : 'week',
+            employeeIds: $ids,
+            group: ! empty($data['group']) ? (string) $data['group'] : null,
+            employeeStatus: in_array($employeeStatus, self::EMPLOYEE_STATUSES, true) ? $employeeStatus : null,
         );
     }
 
@@ -71,6 +88,9 @@ final readonly class ReportParameters
             'position_id' => $this->positionId,
             'region' => $this->region,
             'employee_id' => $this->employeeId,
+            'employee_ids' => $this->employeeIds !== [] ? $this->employeeIds : null,
+            'group' => $this->group,
+            'employee_status' => $this->employeeStatus,
             'status' => $this->status,
             'period_unit' => $this->periodUnit !== 'week' ? $this->periodUnit : null,
             'observations' => $this->observations,
@@ -91,6 +111,15 @@ final readonly class ReportParameters
     public function toUtcExclusive(): CarbonImmutable
     {
         return CarbonImmutable::parse($this->to->toDateString(), $this->timezone)->addDay()->startOfDay()->utc();
+    }
+
+    /**
+     * Mismos filtros con otro periodo (p. ej. semanas completas de lunes a domingo).
+     */
+    public function withPeriod(CarbonImmutable $from, CarbonImmutable $to): self
+    {
+        return new self($from->startOfDay(), $to->startOfDay(), $this->timezone, $this->branchId, $this->departmentId, $this->employeeId,
+            $this->status, $this->observations, $this->positionId, $this->region, $this->periodUnit, $this->employeeIds, $this->group, $this->employeeStatus);
     }
 
     /** Número de días civiles del periodo (inclusive). */

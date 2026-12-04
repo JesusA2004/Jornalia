@@ -2,6 +2,23 @@
 
 Actualizado: 2026-11-24 (fase 2 de la Revisión RH, rama `cierre/revision-rh`). Sólo se marca «probado» lo que se ejecutó de verdad. Requerimiento por requerimiento: [Trazabilidad](cierre/TRAZABILIDAD_REVISION_RH.md). Pendientes y aprobaciones: [Cierre técnico](cierre/CIERRE_TECNICO.md).
 
+## Correcciones de RH para la puesta en marcha (4-dic-2026)
+
+Origen: reporte «Mr. Clock: correcciones para la puesta en marcha» (Gerencia de RH, 2-dic-2026). Sólo pruebas puntuales por módulo (sin suite completa); **las pantallas no se han revisado aún en navegador contra las capturas**.
+
+| Ficha | Qué se hizo | Pruebas puntuales (resultado real) |
+|---|---|---|
+| Marca | Sistema renombrado a «Mr. Clock»; barra lateral y reportes con logos Mr. Lana + mr.clock; tipografía Inter. | — (build ok) |
+| Roles | Rol «Administrador general» con todos los permisos (única excepción a la separación de funciones). | `GeneralAdminTest`, `RolesAndAccessTest`: 14/14 |
+| 01–02 | «Nueva incidencia»: incapacidad (folio IMSS, ST-7 en riesgo de trabajo), permisos por hora con hora autorizada (justifica retardo/salida sin tocar marcajes), falta justificada, falta por sanción (acta, máx. 8 días), omisión → rectificación con firma. Persona que autoriza obligatoria. | `IncidenceCaptureTest` 9/9, `IncidencesTest` 7/7, `ApprovalsTest` 10/10, `AttendanceEngineEdgeCasesTest` 10/10 |
+| 03 | Colaboradores: pestañas con conteo, departamento/grupo, filtros, alta con subdepartamento/área/grupo, edición en grupo con bitácora, «Cargar desde People» con vista previa. | `EmployeesFicha03Test` 5/5 + 58 relacionadas |
+| 04 | Asistencias › Por colaborador: hoja por día, horario y políticas, resumen, «+ Capturar incidencia». | `AttendanceByEmployeeTest` 4/4 |
+| 05–06 | Reportes: 7 tarjetas, filtros comunes, «Entradas y salidas del día», «Lista semanal para firma» (PDF por lote, folio y sello, control de firma con escaneo), «Reporte para inspección laboral»; NOI con festivo laborado. | `tests/Feature/Reports` + `ReportsAndDashboardTest`: 48 pasan, 1 omitida |
+| 07 | Configuración › Días festivos: carga LFT art. 74, «Por confirmar», aplicar por sucursal, alerta de Cumplimiento al 1-dic. | `HolidaysOfficialLoadTest` 4/4 y festivos 7/7 |
+| API | Integraciones › Sistemas conectados: tokens por sistema con scopes, webhooks firmados. Ver [api/INTEGRACIONES.md](api/INTEGRACIONES.md). | `tests/Feature/Api/Integrations`: 26/26 |
+
+Pendientes: revisión visual contra capturas; calendario web muestra el permiso por hora como día completo; alerta de listas semanales sin firmar en Cumplimiento (hoy sólo en el reporte); firma electrónica de la lista desde la app (fase siguiente).
+
 ## Verificación final (fase 2)
 
 <!-- RESULTADOS -->

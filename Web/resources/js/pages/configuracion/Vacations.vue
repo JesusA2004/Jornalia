@@ -9,6 +9,7 @@ import {
     Plus,
     RotateCcw,
     Scale,
+    Settings,
     Sparkles,
     X,
 } from '@lucide/vue';
@@ -247,8 +248,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Vacaciones de ley y prestaciones superiores."
-        :icon="Palmtree"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Políticas de vacaciones"
     />

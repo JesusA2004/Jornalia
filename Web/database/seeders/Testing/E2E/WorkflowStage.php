@@ -253,7 +253,7 @@ final class WorkflowStage
         $this->validate($ctx, 'rect_aplicada_aclaracion', 'rh', $ctx->at($d(8), '12:00'), true, null);
 
         // R11 · Rechazada en autorización (el jefe no la reconoce).
-        $ctx->schedule($ctx->at($d(11), '20:00'), 'R11', function () use ($ctx, $d) {
+        $ctx->schedule($ctx->at($d(11), '22:00'), 'R11', function () use ($ctx, $d) {
             $user = $ctx->employeeUser(5);
             $ctx->actAs($user);
             $punch = $this->punchOf($ctx, 5, $d(11), PunchType::ClockOut);
@@ -502,7 +502,9 @@ final class WorkflowStage
                 'ends_on' => $to->toDateString(),
                 'reason' => $reason,
                 'folio' => $folio,
-            ], [$evidence]);
+            ], [$evidence], false,
+                // Riesgo de trabajo: además del certificado, el formato ST-7 (ficha 01).
+                $code === 'INCAPACIDAD_RT' ? [Files::pdf("st7-{$key}.pdf", 'Formato ST-7', ['Riesgo de trabajo'])] : null);
             $ctx->fixtures[$key] = $this->incidences[$key]->id;
         });
     }

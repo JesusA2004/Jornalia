@@ -6,11 +6,13 @@ use App\Http\Controllers\Web\Admin\CompanySettingsController;
 use App\Http\Controllers\Web\Admin\DeviceController;
 use App\Http\Controllers\Web\Admin\EmployeeAccountController;
 use App\Http\Controllers\Web\Admin\EmployeeAgreementController;
+use App\Http\Controllers\Web\Admin\EmployeeBulkController;
 use App\Http\Controllers\Web\Admin\EmployeeController;
 use App\Http\Controllers\Web\Admin\EmployeeImportController;
 use App\Http\Controllers\Web\Admin\EmploymentController;
 use App\Http\Controllers\Web\Admin\HolidayController;
 use App\Http\Controllers\Web\Admin\IncidenceTypeController;
+use App\Http\Controllers\Web\Admin\IntegrationClientController;
 use App\Http\Controllers\Web\Admin\IntegrationController;
 use App\Http\Controllers\Web\Admin\KioskController;
 use App\Http\Controllers\Web\Admin\LegalVersionController;
@@ -45,6 +47,11 @@ Route::prefix('colaboradores')->name('colaboradores.')->group(function () {
     Route::get('importar/plantilla', [EmployeeImportController::class, 'template'])->name('import.template');
     Route::post('importar', [EmployeeImportController::class, 'store'])->name('import.store');
     Route::post('sincronizar-people', [EmployeeImportController::class, 'sync'])->name('import.sync');
+    // «Cargar desde People»: vista previa y confirmación (altas, actualizaciones y bajas).
+    Route::post('cargar-people/vista-previa', [EmployeeImportController::class, 'peoplePreview'])->middleware('throttle:10,1')->name('import.people.preview');
+    Route::post('cargar-people', [EmployeeImportController::class, 'peopleApply'])->middleware('throttle:10,1')->name('import.people.apply');
+    // «Edición en grupo»: horario, sucursal, departamento o grupo con vigencia.
+    Route::post('edicion-en-grupo', [EmployeeBulkController::class, 'update'])->name('bulk-update');
 
     Route::get('{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('show');
     Route::put('{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
@@ -125,6 +132,17 @@ Route::prefix('organizacion')->name('organizacion.')->group(function () {
 Route::prefix('integraciones')->name('integraciones.')->group(function () {
     Route::get('/', [IntegrationController::class, 'index'])->middleware('can:integrations.view')->name('index');
     Route::post('people/sincronizar', [IntegrationController::class, 'sync'])->middleware(['can:integrations.sync', 'throttle:6,1'])->name('people.sync');
+
+    // Sistemas conectados (API de integración): tokens por sistema, sin borrado físico.
+    Route::middleware(['can:api_clients.manage', 'throttle:30,1'])->prefix('sistemas')->name('clients.')->group(function () {
+        Route::post('/', [IntegrationClientController::class, 'store'])->name('store');
+        Route::put('{client}', [IntegrationClientController::class, 'update'])->whereNumber('client')->name('update');
+        Route::post('{client}/rotar', [IntegrationClientController::class, 'rotate'])->whereNumber('client')->name('rotate');
+        Route::post('{client}/revocar', [IntegrationClientController::class, 'revoke'])->whereNumber('client')->name('revoke');
+        Route::post('{client}/reactivar', [IntegrationClientController::class, 'reactivate'])->whereNumber('client')->name('reactivate');
+        Route::put('{client}/webhook', [IntegrationClientController::class, 'webhook'])->whereNumber('client')->name('webhook');
+        Route::post('{client}/webhook/prueba', [IntegrationClientController::class, 'test'])->whereNumber('client')->name('webhook.test');
+    });
 });
 
 // ── Usuarios y roles ────────────────────────────────────────────────────────
@@ -175,6 +193,9 @@ Route::prefix('configuracion')->name('configuracion.')->group(function () {
     Route::middleware('can:settings.legal_manage')->group(function () {
         Route::put('normativa/{legalVersion}', [LegalVersionController::class, 'update'])->whereNumber('legalVersion')->name('legal.update');
         Route::post('normativa/{legalVersion}/verificar', [LegalVersionController::class, 'verify'])->whereNumber('legalVersion')->name('legal.verify');
+        // Días festivos (ficha 07): cargar los oficiales del art. 74 y confirmar los «Por confirmar».
+        Route::post('festivos/cargar-oficiales', [HolidayController::class, 'loadOfficial'])->name('holidays.load');
+        Route::post('festivos/{holiday}/confirmar', [HolidayController::class, 'confirm'])->whereNumber('holiday')->name('holidays.confirm');
     });
 
     // Catálogo CERRADO de incidencias y parámetros de rectificaciones: sólo RH (settings.incidences).

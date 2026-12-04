@@ -19,7 +19,11 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  *    fr. IX): `kind = official` de la organización, sin `replaces_holiday_id`.
  *  - Día de la empresa (`company`) o local de un centro de trabajo (`local`).
  *
+ *  - «Por confirmar» (`pending_confirmation`): se muestra, pero no se aplica en el
+ *    cálculo de jornada hasta que RH lo confirma (p. ej. jornada electoral).
+ *
  * @property int|null $replaces_holiday_id
+ * @property bool $pending_confirmation
  * @property string|null $change_reason
  * @property string|null $notes
  * @property int|null $updated_by
@@ -46,6 +50,7 @@ class Holiday extends Model
         return [
             'date' => 'date',
             'is_mandatory_rest' => 'boolean',
+            'pending_confirmation' => 'boolean',
         ];
     }
 

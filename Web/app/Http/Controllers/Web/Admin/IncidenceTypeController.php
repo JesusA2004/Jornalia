@@ -44,6 +44,7 @@ class IncidenceTypeController extends AdminController
                     'requires_evidence' => (bool) $t->requires_evidence, 'evidence_kind' => $t->evidence_kind,
                     'requires_folio' => (bool) $t->requires_folio, 'approval_route' => $t->approval_route,
                     'employee_requestable' => (bool) $t->employee_requestable, 'external_code' => $t->external_code,
+                    'evidence_description' => $t->evidence_description, 'time_window' => $t->time_window, 'max_days' => $t->max_days,
                     'is_omission' => $t->isOmission(), 'active' => (bool) $t->active && ! $t->trashed(),
                     'incidences_count' => $t->incidences_count,
                 ]),
@@ -66,11 +67,14 @@ class IncidenceTypeController extends AdminController
         $data = $request->validate([
             'requires_evidence' => ['required', 'boolean'],
             'evidence_kind' => ['nullable', Rule::in(array_keys(IncidenceCatalog::EVIDENCE_KINDS))],
+            // Justificante que se pide al capturar (ficha 02): «Para «Llegar tarde»: …».
+            'evidence_description' => ['nullable', 'string', 'max:255'],
             'requires_folio' => ['required', 'boolean'],
             'approval_route' => ['required', Rule::in(array_keys(IncidenceCatalog::APPROVAL_ROUTES))],
             'employee_requestable' => ['required', 'boolean'],
             'external_code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_\-]+$/'],
-        ], [], ['evidence_kind' => 'evidencia', 'approval_route' => 'autorización', 'external_code' => 'código en People']);
+        ], [], ['evidence_kind' => 'evidencia', 'evidence_description' => 'justificante', 'approval_route' => 'autorización', 'external_code' => 'código en People']);
+        $data['evidence_description'] = filled($data['evidence_description'] ?? null) ? trim((string) $data['evidence_description']) : null;
 
         if ($data['requires_evidence'] && blank($data['evidence_kind'])) {
             throw ValidationException::withMessages(['evidence_kind' => 'Indica el tipo de evidencia.']);
@@ -79,6 +83,16 @@ class IncidenceTypeController extends AdminController
         if ($incidenceType->isOmission()) {
             $data['requires_evidence'] = true;
             $data['requires_folio'] = false;
+        }
+        // Incapacidad: no se guarda sin archivo (ficha 01). Falta por sanción: siempre con
+        // acta administrativa (ficha 02, LFT art. 423 fr. X).
+        if ($incidenceType->category === 'disability') {
+            $data['requires_evidence'] = true;
+            $data['evidence_kind'] ??= 'imss_certificate';
+        }
+        if ($incidenceType->code === 'FALTA_SANCION') {
+            $data['requires_evidence'] = true;
+            $data['evidence_kind'] = 'administrative_record';
         }
 
         $incidenceType->fill($data);

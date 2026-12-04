@@ -32,14 +32,20 @@ export type EmployeeListRow = EmployeeBase & {
     branch: string | null;
     department: string | null;
     position: string | null;
+    group: string | null;
     schedule: string | null;
     starts_on: string | null;
     ends_on: string | null;
 };
 
+/** Pestañas del listado: Todos · Activos · Inactivos (bajas). */
+export type EmployeeTab = 'all' | 'active' | 'inactive';
+
 export type EmployeeFilters = {
+    tab: EmployeeTab;
     search?: string | null;
     status?: string | null;
+    group_id?: string | null;
     branch_id?: string | null;
     department_id?: string | null;
     position_id?: string | null;
@@ -52,9 +58,11 @@ export type EmployeeFilters = {
 export type EmployeeIndexProps = {
     employees: LaravelPaginator<EmployeeListRow>;
     filters: EmployeeFilters;
+    tabs: Record<EmployeeTab, number>;
     stats: {
         active: number;
         terminated: number;
+        inactive: number;
         without_account: number;
         registration_incomplete: number;
         hired_this_month: number;
@@ -63,8 +71,16 @@ export type EmployeeIndexProps = {
         branches: SelectOption[];
         departments: SelectOption[];
         positions: SelectOption[];
+        groups: SelectOption[];
     };
-    can: { create: boolean; import: boolean };
+    /** Catálogos de «Edición en grupo» (null sin permiso). */
+    bulk: {
+        branches: SelectOption[];
+        departments: SelectOption[];
+        groups: SelectOption[];
+        schedules: SelectOption[];
+    } | null;
+    can: { create: boolean; import: boolean; bulk_update: boolean };
 };
 
 export type LinkedOption = SelectOption & {
@@ -77,6 +93,10 @@ export type EmployeeFormOptions = {
     work_centers: SelectOption[];
     branches: LinkedOption[];
     departments: SelectOption[];
+    /** Subdepartamentos: departamentos hijos (`department_id` = superior). */
+    subdepartments: LinkedOption[];
+    areas: LinkedOption[];
+    groups: SelectOption[];
     positions: LinkedOption[];
     schedules: SelectOption[];
     attendance_policies: SelectOption[];
@@ -101,8 +121,14 @@ export type Assignment = {
     branch_id: number | null;
     department: string | null;
     department_id: number | null;
+    subdepartment: string | null;
+    subdepartment_id: number | null;
+    area: string | null;
+    area_id: number | null;
     position: string | null;
     position_id: number | null;
+    group: string | null;
+    employee_group_id: number | null;
     schedule: string | null;
     schedule_id: number | null;
     supervisor: string | null;
@@ -271,6 +297,8 @@ export type Identifiers = {
 
 export type ImportConflict = {
     line: number | null;
+    /** Registro de People: colaborador, sucursal, departamento, área, grupo, baja… */
+    entity?: string | null;
     employee_number: string | null;
     external_id: string | null;
     name: string | null;
@@ -284,6 +312,9 @@ export type IntegrationRunStats = {
     updated?: number;
     unchanged?: number;
     conflicts?: number;
+    terminated?: number;
+    catalogs_created?: number;
+    catalogs_updated?: number;
     dry_run?: boolean;
 };
 
@@ -303,7 +334,12 @@ export type IntegrationRunData = {
 export type EmployeeImportProps = {
     runs: IntegrationRunData[];
     run: IntegrationRunData | null;
-    people: { available: boolean };
+    people: {
+        available: boolean;
+        /** La última corrida de carga es una vista previa: se puede confirmar. */
+        can_confirm: boolean;
+        preview_id: number | null;
+    };
     columns: Array<{ key: string; header: string; required: boolean }>;
 };
 
@@ -311,7 +347,10 @@ export type AssignmentModel = {
     work_center_id: string | null;
     branch_id: string | null;
     department_id: string | null;
+    subdepartment_id: string | null;
+    area_id: string | null;
     position_id: string | null;
+    employee_group_id: string | null;
     supervisor_employee_id: string | null;
     schedule_id: string | null;
     attendance_policy_id: string | null;

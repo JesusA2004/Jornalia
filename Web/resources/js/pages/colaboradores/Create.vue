@@ -78,7 +78,10 @@ const assignment = reactive<AssignmentModel>({
             ? props.options.branches[0].value
             : null,
     department_id: null,
+    subdepartment_id: null,
+    area_id: null,
     position_id: null,
+    employee_group_id: null,
     supervisor_employee_id: null,
     schedule_id: null,
     attendance_policy_id: null,
@@ -102,7 +105,7 @@ const steps = [
     {
         step: 3,
         title: 'Asignación',
-        description: 'Sucursal y horario',
+        description: 'Sucursal, grupo y horario',
         icon: MapPin,
     },
 ];
@@ -131,7 +134,10 @@ const STEP_FIELDS: Record<number, string[]> = {
         'work_center_id',
         'branch_id',
         'department_id',
+        'subdepartment_id',
+        'area_id',
         'position_id',
+        'employee_group_id',
         'supervisor_employee_id',
         'schedule_id',
         'attendance_policy_id',
@@ -188,6 +194,21 @@ const summary = computed<KeyValueItem[]>(() => [
         key: 'branch',
         label: 'Sucursal',
         value: label(props.options.branches, assignment.branch_id),
+    },
+    {
+        key: 'department',
+        label: 'Departamento',
+        value: label(props.options.departments, assignment.department_id),
+    },
+    {
+        key: 'position',
+        label: 'Puesto',
+        value: label(props.options.positions, assignment.position_id),
+    },
+    {
+        key: 'group',
+        label: 'Grupo',
+        value: label(props.options.groups, assignment.employee_group_id),
     },
     {
         key: 'schedule',
@@ -576,7 +597,7 @@ const help: HelpStep[] = [
             <template v-if="step === 3">
                 <SectionCard
                     title="Asignación"
-                    description="Dónde y con qué horario trabajará."
+                    description="Sucursal, departamento, subdepartamento, área, puesto, grupo y horario."
                     :icon="MapPin"
                     divided
                 >

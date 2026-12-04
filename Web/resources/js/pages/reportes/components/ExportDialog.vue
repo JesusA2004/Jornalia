@@ -28,6 +28,8 @@ type Format = 'xlsx' | 'pdf' | 'csv';
 const props = defineProps<{
     report: string;
     title: string;
+    /** Formato destacado (p. ej. PDF en la lista semanal para firma). */
+    primary?: Format;
     params: {
         from: string | null;
         to: string | null;
@@ -38,6 +40,9 @@ const props = defineProps<{
         employee_id: string | null;
         status: string | null;
         period_unit?: string | null;
+        group?: string | null;
+        employee_ids?: string[];
+        employee_status?: string | null;
     };
 }>();
 
@@ -85,6 +90,9 @@ const form = useForm({
     period_unit: null as string | null,
     employee_id: null as string | null,
     status: null as string | null,
+    group: null as string | null,
+    employee_ids: [] as string[],
+    employee_status: null as string | null,
     observations: '',
 });
 
@@ -112,6 +120,9 @@ function submit(): void {
         period_unit: props.params.period_unit ?? null,
         employee_id: props.params.employee_id,
         status: props.params.status,
+        group: props.params.group ?? null,
+        employee_ids: props.params.employee_ids ?? [],
+        employee_status: props.params.employee_status ?? null,
         observations: data.observations.trim() || null,
     })).submit(ReportController.exportMethod(), {
         preserveScroll: true,
@@ -136,7 +147,7 @@ const errorList = computed(() =>
         <Button
             v-for="f in FORMATS"
             :key="f.value"
-            :variant="f.value === 'xlsx' ? 'default' : 'outline'"
+            :variant="f.value === (primary ?? 'xlsx') ? 'default' : 'outline'"
             size="sm"
             @click="openWith(f.value)"
         >
@@ -218,8 +229,8 @@ const errorList = computed(() =>
                         aria-hidden="true"
                     />
                     <p>
-                        Logotipo, razón social, RFC, centro de trabajo, periodo,
-                        fecha y usuario de generación, totales,
+                        Logotipos, razón social, RFC, domicilio, periodo, fecha
+                        y usuario de generación, totales,
                         <strong class="font-semibold text-foreground"
                             >folio y huella SHA-256</strong
                         >. Queda registrado en la bitácora.

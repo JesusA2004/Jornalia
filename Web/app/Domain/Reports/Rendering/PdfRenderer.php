@@ -78,6 +78,7 @@ final class PdfRenderer implements ReportRenderer
             'truncated' => $truncated,
             'maxRows' => $max,
             'logo' => $dataset->header->logoDataUri(),
+            'systemLogo' => $dataset->header->systemLogoDataUri(),
             'primary' => $layout->primaryColor(),
             'accent' => $layout->accentColor(),
             'dense' => count($columns) > 14,
@@ -121,7 +122,7 @@ final class PdfRenderer implements ReportRenderer
     {
         $h = $dataset->header;
 
-        return ($h->folio ? 'Folio '.$h->folio.' · ' : '').'Generado el '.$h->generatedAt.' por '.$h->generatedBy;
+        return ($h->folio ? 'Folio '.$h->folio.' · ' : '').'Generado por '.$h->systemName.' · '.$h->generatedAt.' · '.$h->generatedBy;
     }
 
     /**

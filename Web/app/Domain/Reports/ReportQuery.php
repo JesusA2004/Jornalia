@@ -5,6 +5,7 @@ namespace App\Domain\Reports;
 use App\Domain\Attendance\Anomaly;
 use App\Domain\Attendance\EffectiveTimeline;
 use App\Domain\Attendance\PunchOrigin;
+use App\Domain\Reports\Support\EmployeeGroups;
 use App\Domain\Reports\Support\ReportFormat;
 use App\Domain\Security\AccessScope;
 use App\Enums\AlertSeverity;
@@ -50,6 +51,7 @@ final class ReportQuery
             'incidences' => $this->incidences($p, $user),
             'compliance' => $this->compliance($p, $user),
             'punches' => $this->punches($p, $user),
+            'day_punches' => $this->dayPunches($p, $user),
             'rectifications' => $this->rectifications($p, $user),
             default => throw new InvalidArgumentException("Consulta de reporte desconocida: {$kind}"),
         };
@@ -208,6 +210,76 @@ final class ReportQuery
     }
 
     /**
+     * «Entradas y salidas del día»: un renglón por marcaje original con su
+     * tipo (entrada, salida a comer, regreso, salida), hora local, origen
+     * (app, kiosco o dispositivo) y puntualidad según la jornada calculada.
+     *
+     * @return array{query: QueryBuilder, map: Closure(stdClass): array<string, mixed>}
+     */
+    private function dayPunches(ReportParameters $p, User $user): array
+    {
+        $q = Punch::query()->whereBetween('attendance_punches.local_date', [$p->from->toDateString(), $p->to->toDateString()]);
+        $this->scope->scopeByEmployee($q, $user);
+        $this->joinEmployee($q, 'attendance_punches.employee_id');
+        $this->employeeFilters($q, $p, 'attendance_punches.employee_id');
+        $q->leftJoin('workday_summaries as ws', fn ($j) => $j->on('ws.employee_id', '=', 'attendance_punches.employee_id')->on('ws.date', '=', 'attendance_punches.local_date'))
+            ->select([
+                'attendance_punches.server_time', 'attendance_punches.type', 'attendance_punches.source', 'attendance_punches.captured_offline',
+                'attendance_punches.anomalies', 'attendance_punches.geofence_id', 'attendance_punches.device_time', 'attendance_punches.local_date',
+                'attendance_punches.employee_id', 'ws.late_minutes as ws_late', 'ws.early_leave_minutes as ws_early', 'ws.scheduled_start as ws_start',
+                'ws.id as ws_id',
+                ...$this->employeeSelect(),
+            ])
+            ->orderBy('attendance_punches.local_date')->orderBy('cb.name')->orderBy('e.last_name')->orderBy('e.first_name')
+            ->orderBy('attendance_punches.employee_id')->orderBy('attendance_punches.server_time');
+
+        return ['query' => $q->toBase(), 'map' => function (stdClass $r) {
+            $punch = (new Punch)->newFromBuilder([
+                'source' => $r->source, 'server_time' => $r->server_time, 'device_time' => $r->device_time, 'captured_offline' => $r->captured_offline,
+                'anomalies' => $r->anomalies, 'geofence_id' => $r->geofence_id,
+            ]);
+            $type = PunchType::tryFrom((string) $r->type);
+            $origin = match (PunchOrigin::forPunch($punch)) {
+                PunchOrigin::KIOSK => 'Kiosco',
+                PunchOrigin::IMPORT => 'Dispositivo',
+                PunchOrigin::WEB => 'Web',
+                PunchOrigin::SYSTEM_HISTORIC => 'Sistema (histórico)',
+                PunchOrigin::OFFLINE => 'App (sin conexión)',
+                default => 'App',
+            };
+            $late = (int) ($r->ws_late ?? 0);
+            $early = (int) ($r->ws_early ?? 0);
+            $punctuality = match (true) {
+                $r->ws_id === null => '—',
+                $type === PunchType::ClockIn && $r->ws_start === null => 'Sin horario',
+                $type === PunchType::ClockIn => $late > 0 ? "Retardo {$late} min" : 'Puntual',
+                $type === PunchType::ClockOut && $r->ws_start === null => 'Sin horario',
+                $type === PunchType::ClockOut => $early > 0 ? "Salida anticipada {$early} min" : 'En horario',
+                default => '—',
+            };
+            $date = substr((string) $r->local_date, 0, 10);
+
+            return [
+                ...$this->employeeRow($r),
+                'date' => $date,
+                'time' => ReportFormat::iso($r->server_time),
+                'punch_type' => match ($type) {
+                    PunchType::ClockIn => 'Entrada',
+                    PunchType::BreakStart => 'Salida a comer',
+                    PunchType::BreakEnd => 'Regreso',
+                    PunchType::ClockOut => 'Salida',
+                    default => (string) $r->type,
+                },
+                'origin' => $origin,
+                'punctuality' => $punctuality,
+                '_late' => $type === PunchType::ClockIn && $late > 0 ? 1 : 0,
+                '_date_key' => $date,
+                '_date_label' => ReportFormat::weekday(CarbonImmutable::parse($date)).' '.CarbonImmutable::parse($date)->format('d/m/Y'),
+            ];
+        }];
+    }
+
+    /**
      * Rectificaciones con evidencia y firma del colaborador (fecha, método,
      * dispositivo y sello de la firma electrónica encadenada).
      *
@@ -315,7 +387,12 @@ final class ReportQuery
      */
     private function employeeFilters(Builder $q, ReportParameters $p, string $employeeColumn): void
     {
+        $group = $p->group !== null ? EmployeeGroups::employeeIds($p->group, $p->from->toDateString(), $p->to->toDateString()) : null;
         $q->when($p->employeeId, fn ($w) => $w->where($employeeColumn, $p->employeeId))
+            ->when($p->employeeIds !== [], fn ($w) => $w->whereIn($employeeColumn, $p->employeeIds))
+            ->when($group !== null, fn ($w) => $w->whereIn($employeeColumn, $group))
+            ->when($p->employeeStatus === 'active', fn ($w) => $w->where('e.status', 'active')->whereNull('e.deleted_at'))
+            ->when($p->employeeStatus === 'inactive', fn ($w) => $w->where(fn ($s) => $s->where('e.status', '!=', 'active')->orWhereNotNull('e.deleted_at')))
             ->when($p->branchId, fn ($w) => $w->where('cas.branch_id', $p->branchId))
             ->when($p->departmentId, fn ($w) => $w->where('cas.department_id', $p->departmentId))
             ->when($p->positionId, fn ($w) => $w->where('cas.position_id', $p->positionId))

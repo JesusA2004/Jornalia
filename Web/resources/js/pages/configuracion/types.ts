@@ -87,6 +87,10 @@ export type IncidenceTypeRow = {
     description: string | null;
     requires_evidence: boolean;
     evidence_kind: string | null;
+    /** Justificante que se pide al capturar (ficha 02). */
+    evidence_description: string | null;
+    time_window: 'arrival' | 'departure' | 'both' | null;
+    max_days: number | null;
     requires_folio: boolean;
     approval_route: string;
     employee_requestable: boolean;
@@ -156,6 +160,8 @@ export type HolidayRow = {
     created_by: string | null;
     updated_by: string | null;
     deleted: boolean;
+    /** «Por confirmar»: no se aplica en la asistencia hasta que RH lo confirma. */
+    pending_confirmation: boolean;
 };
 
 export type HolidayCan = ManageCan & { manage_mandatory: boolean };

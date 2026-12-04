@@ -75,7 +75,7 @@ it('ajusta organizaciones existentes desactivando tipos fuera de catálogo sin p
 
 it('exige certificado IMSS y folio para la incapacidad y la autorizan jefe y RH', function () {
     $type = a2Type('INCAPACIDAD_EG');
-    $base = ['employee_id' => $this->employee->id, 'incidence_type_id' => $type->id, 'starts_on' => '2026-11-18', 'ends_on' => '2026-11-20', 'reason' => 'Incapacidad médica'];
+    $base = ['employee_id' => $this->employee->id, 'incidence_type_id' => $type->id, 'starts_on' => '2026-11-18', 'ends_on' => '2026-11-20', 'reason' => 'Incapacidad médica', 'authorizer_user_id' => $this->hr->id];
 
     $this->actingAs($this->manager)->post('/incidencias', $base)->assertSessionHasErrors('evidence');
     $this->actingAs($this->manager)->post('/incidencias', $base + ['evidence' => [UploadedFile::fake()->create('imss.pdf', 30, 'application/pdf')]])
@@ -105,6 +105,7 @@ it('la omisión de checada abre una rectificación para firma y nunca crea marca
     $this->actingAs($this->manager)->post('/incidencias', [
         'employee_id' => $this->employee->id, 'incidence_type_id' => a2Type('OMISION_SALIDA')->id,
         'starts_on' => '2026-11-17', 'ends_on' => '2026-11-17', 'proposed_time' => '18:05', 'reason' => 'Olvidó checar su salida',
+        'authorizer_user_id' => $this->hr->id,
         'evidence' => [UploadedFile::fake()->image('bitacora.jpg')],
     ])->assertRedirect();
 
@@ -132,6 +133,7 @@ it('no borra incidencias: sólo cancela con motivo y deja bitácora', function (
     $this->actingAs($this->manager)->post('/incidencias', [
         'employee_id' => $this->employee->id, 'incidence_type_id' => a2Type('PERMISO_SIN_GOCE')->id,
         'starts_on' => '2026-11-19', 'ends_on' => '2026-11-19', 'reason' => 'Trámite personal',
+        'authorizer_user_id' => $this->hr->id,
         'evidence' => [UploadedFile::fake()->create('formato.pdf', 20, 'application/pdf')],
     ])->assertRedirect();
     $incidence = Incidence::query()->sole();
@@ -167,7 +169,7 @@ it('sólo RH edita el catálogo y los parámetros de rectificaciones', function 
             ->where('rectifications.business_days', 5)
             ->where('rectifications.closed_through', '2026-11-15')
             ->where('people.configured', false)
-            ->has('types', 10));
+            ->has('types', count(IncidenceCatalog::TYPES)));
 });
 
 it('recibe de People incidencias aprobadas de forma idempotente y registra errores', function () {

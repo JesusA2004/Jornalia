@@ -13,12 +13,14 @@ use App\Enums\ContractType;
 use App\Enums\WorkModality;
 use App\Http\Requests\Web\Admin\StoreEmployeeRequest;
 use App\Http\Requests\Web\Admin\UpdateEmployeeRequest;
+use App\Models\Area;
 use App\Models\Attachment;
 use App\Models\AttendancePolicy;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\EmployeeGroup;
 use App\Models\Employment;
 use App\Models\EmploymentAssignment;
 use App\Models\FaceEnrollment;
@@ -41,6 +43,12 @@ class EmployeeController extends AdminController
 {
     private const SORTS = ['name' => 'last_name', 'employee_number' => 'employee_number', 'status' => 'status', 'created_at' => 'created_at'];
 
+    /** Pestañas del listado: Todos · Activos · Inactivos (bajas e inactivos). */
+    public const TABS = ['all', 'active', 'inactive'];
+
+    /** Filtro de la URL → columna de la asignación vigente. */
+    private const ASSIGNMENT_FILTERS = ['branch_id' => 'branch_id', 'department_id' => 'department_id', 'position_id' => 'position_id', 'group_id' => 'employee_group_id'];
+
     public function __construct(
         private readonly AccessScope $scope,
         private readonly WorkforceService $workforce,
@@ -55,10 +63,12 @@ class EmployeeController extends AdminController
 
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'tab' => ['nullable', 'in:'.implode(',', self::TABS)],
             'status' => ['nullable', 'in:active,inactive,terminated'],
             'branch_id' => ['nullable', 'integer'],
             'department_id' => ['nullable', 'integer'],
             'position_id' => ['nullable', 'integer'],
+            'group_id' => ['nullable', 'integer'],
             'account' => ['nullable', 'in:with,without'],
             'registration' => ['nullable', 'in:'.implode(',', RegistrationStatus::FILTERS)],
             'sort' => ['nullable', 'in:'.implode(',', array_keys(self::SORTS))],
@@ -68,8 +78,12 @@ class EmployeeController extends AdminController
 
         $today = CarbonImmutable::today()->toDateString();
         $base = $this->scope->employees($user);
+        // Sin pestaña explícita: «Activos» (salvo el filtro de estado heredado).
+        $tab = $filters['tab'] ?? (isset($filters['status']) ? 'all' : 'active');
 
         $query = (clone $base)
+            ->when($tab === 'active', fn (Builder $q) => $q->where('status', 'active'))
+            ->when($tab === 'inactive', fn (Builder $q) => $q->where('status', '!=', 'active'))
             ->when($filters['search'] ?? null, function (Builder $q, string $term) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
                 $q->where(fn (Builder $w) => $w
@@ -82,9 +96,9 @@ class EmployeeController extends AdminController
             ->when(($filters['account'] ?? null) === 'without', fn (Builder $q) => $q->whereNull('user_id'))
             ->when($filters['registration'] ?? null, fn (Builder $q, string $f) => $this->registration->applyFilter($q, $f));
 
-        foreach (['branch_id', 'department_id', 'position_id'] as $field) {
-            if (! empty($filters[$field])) {
-                $value = (int) $filters[$field];
+        foreach (self::ASSIGNMENT_FILTERS as $filter => $field) {
+            if (! empty($filters[$filter])) {
+                $value = (int) $filters[$filter];
                 $query->whereIn('employees.id', fn ($sub) => $sub->select('em.employee_id')
                     ->from('employment_assignments as ea')
                     ->join('employments as em', 'em.id', '=', 'ea.employment_id')
@@ -94,12 +108,17 @@ class EmployeeController extends AdminController
             }
         }
 
-        $sort = self::SORTS[$filters['sort'] ?? 'name'];
-        $direction = $filters['direction'] ?? 'asc';
-        $query->orderBy($sort, $direction)->when($sort === 'last_name', fn ($q) => $q->orderBy('first_name', $direction));
+        $sort = self::SORTS[$filters['sort'] ?? 'employee_number'];
+        $direction = ($filters['direction'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
+        if ($sort === 'employee_number') {
+            // Orden numérico natural («2» antes que «10») sin perder claves alfanuméricas.
+            $query->orderByRaw('CHAR_LENGTH(employee_number) '.$direction)->orderBy('employee_number', $direction);
+        } else {
+            $query->orderBy($sort, $direction)->when($sort === 'last_name', fn ($q) => $q->orderBy('first_name', $direction));
+        }
 
         $paginator = $query
-            ->with(['employments' => fn ($q) => $q->orderByDesc('starts_on'), 'employments.assignments.branch' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'employments.assignments.position' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'employments.assignments.department' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'employments.assignments.schedule' => fn ($q) => $q->withTrashed()->select('id', 'name')])
+            ->with(['employments' => fn ($q) => $q->orderByDesc('starts_on'), 'employments.assignments.branch' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'employments.assignments.position' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'employments.assignments.department' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'employments.assignments.schedule' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'employments.assignments.group' => fn ($q) => $q->withTrashed()->select('id', 'name')])
             ->paginate((int) ($filters['per_page'] ?? 15))
             ->withQueryString();
         $registration = $this->registration->forMany(array_values(array_map(fn (Employee $e) => (int) $e->id, $paginator->items())));
@@ -109,10 +128,17 @@ class EmployeeController extends AdminController
 
         return Inertia::render('colaboradores/Index', [
             'employees' => $paginator,
-            'filters' => Arr::only($filters, ['search', 'status', 'branch_id', 'department_id', 'position_id', 'account', 'registration', 'sort', 'direction']),
+            'filters' => ['tab' => $tab] + Arr::only($filters, ['search', 'status', 'branch_id', 'department_id', 'position_id', 'group_id', 'account', 'registration', 'sort', 'direction']),
+            'tabs' => [
+                'all' => (clone $base)->count(),
+                'active' => (clone $base)->where('status', 'active')->count(),
+                'inactive' => (clone $base)->where('status', '!=', 'active')->count(),
+            ],
             'stats' => [
                 'active' => (clone $base)->where('status', 'active')->count(),
                 'terminated' => (clone $base)->where('status', 'terminated')->count(),
+                // «Inactivos (bajas)»: bajas y expedientes inactivos (acceso revocado el día de la baja).
+                'inactive' => (clone $base)->where('status', '!=', 'active')->count(),
                 'without_account' => (clone $base)->where('status', 'active')->whereNull('user_id')->count(),
                 // Alta de registro incompleta: activos sin app vinculada o sin convenio firmado.
                 'registration_incomplete' => $this->registration->whereIncomplete((clone $base)->where('status', 'active'))->count(),
@@ -122,10 +148,18 @@ class EmployeeController extends AdminController
                 'branches' => $this->options(Branch::query()->orderBy('name')->get(['id', 'name', 'code'])),
                 'departments' => $this->options(Department::query()->orderBy('name')->get(['id', 'name', 'code'])),
                 'positions' => $this->options(Position::query()->orderBy('name')->get(['id', 'name', 'code'])),
+                'groups' => $this->options(EmployeeGroup::query()->orderBy('name')->get(['id', 'name', 'code'])),
             ],
+            'bulk' => $user->can('bulkUpdate', Employee::class) ? [
+                'branches' => $this->options(Branch::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
+                'departments' => $this->options(Department::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
+                'groups' => $this->options(EmployeeGroup::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
+                'schedules' => $this->options(Schedule::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
+            ] : null,
             'can' => [
                 'create' => $user->can('create', Employee::class),
                 'import' => $user->can('import', Employee::class),
+                'bulk_update' => $user->can('bulkUpdate', Employee::class),
             ],
         ]);
     }
@@ -170,6 +204,9 @@ class EmployeeController extends AdminController
             'employments.assignments.branch' => fn ($q) => $q->withTrashed()->select('id', 'name', 'code'),
             'employments.assignments.workCenter' => fn ($q) => $q->withTrashed()->select('id', 'name', 'timezone'),
             'employments.assignments.department' => fn ($q) => $q->withTrashed()->select('id', 'name'),
+            'employments.assignments.subdepartment' => fn ($q) => $q->withTrashed()->select('id', 'name'),
+            'employments.assignments.area' => fn ($q) => $q->withTrashed()->select('id', 'name'),
+            'employments.assignments.group' => fn ($q) => $q->withTrashed()->select('id', 'name'),
             'employments.assignments.position' => fn ($q) => $q->withTrashed()->select('id', 'name'),
             'employments.assignments.schedule' => fn ($q) => $q->withTrashed()->select('id', 'name', 'code'),
             'employments.assignments.supervisor' => fn ($q) => $q->withTrashed()->select('id', 'first_name', 'last_name', 'second_last_name'),
@@ -384,6 +421,12 @@ class EmployeeController extends AdminController
             'branches' => Branch::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code', 'work_center_id', 'region'])
                 ->map(fn (Branch $b) => ['value' => (string) $b->id, 'label' => $b->name, 'description' => $b->region ?: $b->code, 'work_center_id' => $b->work_center_id ? (string) $b->work_center_id : null])->values(),
             'departments' => $this->options(Department::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
+            // Subdepartamento = departamento hijo; se filtra por el departamento elegido.
+            'subdepartments' => Department::query()->where('active', true)->whereNotNull('parent_id')->orderBy('name')->get(['id', 'name', 'code', 'parent_id'])
+                ->map(fn (Department $d) => ['value' => (string) $d->id, 'label' => $d->name, 'description' => $d->code, 'department_id' => (string) $d->parent_id])->values(),
+            'areas' => Area::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code', 'department_id'])
+                ->map(fn (Area $a) => ['value' => (string) $a->id, 'label' => $a->name, 'description' => $a->code, 'department_id' => $a->department_id ? (string) $a->department_id : null])->values(),
+            'groups' => $this->options(EmployeeGroup::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
             'positions' => Position::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code', 'department_id'])
                 ->map(fn (Position $p) => ['value' => (string) $p->id, 'label' => $p->name, 'description' => $p->code, 'department_id' => $p->department_id ? (string) $p->department_id : null])->values(),
             'schedules' => $this->options(Schedule::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
@@ -490,6 +533,7 @@ class EmployeeController extends AdminController
             'branch' => $assignment?->branch?->name,
             'department' => $assignment?->department?->name,
             'position' => $assignment?->position?->name,
+            'group' => $assignment?->group?->name,
             'schedule' => $assignment?->schedule?->name,
             'starts_on' => $employment?->starts_on->toDateString(),
             'ends_on' => $employment?->ends_on?->toDateString(),
@@ -511,8 +555,14 @@ class EmployeeController extends AdminController
             'branch_id' => $a->branch_id,
             'department' => $a->department?->name,
             'department_id' => $a->department_id,
+            'subdepartment' => $a->subdepartment?->name,
+            'subdepartment_id' => $a->subdepartment_id,
+            'area' => $a->area?->name,
+            'area_id' => $a->area_id,
             'position' => $a->position?->name,
             'position_id' => $a->position_id,
+            'group' => $a->group?->name,
+            'employee_group_id' => $a->employee_group_id,
             'schedule' => $a->schedule?->name,
             'schedule_id' => $a->schedule_id,
             'supervisor' => $a->supervisor?->fullName(),

@@ -4,11 +4,15 @@ import {
     CheckCircle2,
     CloudDownload,
     Download,
+    Eye,
     FileSpreadsheet,
     FileUp,
     FlaskConical,
+    History,
     RefreshCw,
     TriangleAlert,
+    UserMinus,
+    UserPlus,
     Users,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -37,7 +41,7 @@ defineOptions({
         breadcrumbs: [
             { title: 'Personal' },
             { title: 'Colaboradores', href: '/colaboradores' },
-            { title: 'Importar' },
+            { title: 'Cargar desde People' },
         ],
     },
 });
@@ -49,8 +53,7 @@ const form = useForm({
     dry_run: true,
 });
 const files = ref<File[]>([]);
-const syncing = ref(false);
-const syncDryRun = ref(true);
+const loading = ref<'preview' | 'apply' | null>(null);
 
 const errors = computed(() => form.errors as Record<string, string>);
 
@@ -74,17 +77,22 @@ function upload(): void {
     });
 }
 
-function sync(): void {
+/** Vista previa (no guarda nada) y confirmación de la carga desde People. */
+function load(step: 'preview' | 'apply'): void {
     router.post(
-        EmployeeImportController.sync.url(),
-        { dry_run: syncDryRun.value ? 1 : 0 },
+        step === 'preview'
+            ? EmployeeImportController.peoplePreview.url()
+            : EmployeeImportController.peopleApply.url(),
+        {},
         {
             preserveScroll: true,
-            onStart: () => (syncing.value = true),
-            onFinish: () => (syncing.value = false),
+            onStart: () => (loading.value = step),
+            onFinish: () => (loading.value = null),
         },
     );
 }
+
+const isLoad = computed(() => props.run?.source === 'people_load');
 
 function openRun(id: number): void {
     router.get(
@@ -94,102 +102,157 @@ function openRun(id: number): void {
     );
 }
 
-const conflictColumns: DataTableColumn<ImportConflict>[] = [
-    { key: 'line', label: 'Línea', class: 'w-20', numeric: true },
+const conflictColumns = computed<DataTableColumn<ImportConflict>[]>(() => [
+    isLoad.value
+        ? { key: 'entity', label: 'Registro', class: 'w-32' }
+        : { key: 'line', label: 'Línea', class: 'w-20', numeric: true },
     { key: 'employee_number', label: 'Número', class: 'w-32', mobile: 'title' },
     { key: 'name', label: 'Nombre', hideBelow: 'md' },
     { key: 'type', label: 'Tipo', class: 'w-44' },
     { key: 'message', label: 'Detalle', mobile: 'full' },
-];
+]);
 
 const runStatus = (status: string) =>
     RUN_STATUS[status] ?? { label: status, tone: 'neutral' as const };
 
 const sourceLabel = (source: string) =>
-    source === 'csv' ? 'CSV' : source === 'people_api' ? 'People' : source;
+    ({ csv: 'Archivo CSV', people_api: 'People', people_load: 'People' })[
+        source
+    ] ?? source;
 
 const help: HelpStep[] = [
     {
-        title: 'Descarga la plantilla',
-        text: 'Obligatorias: número, nombre, apellido, ingreso, nacimiento, sucursal, puesto y horario.',
-        icon: Download,
+        title: 'Vista previa',
+        text: 'Lee People sin guardar: altas, actualizaciones, bajas y errores por registro.',
+        icon: Eye,
     },
     {
-        title: 'Simula primero',
-        text: 'Valida edad mínima, sucursal, puesto y horario vigentes; las filas con error no se importan y se listan por línea.',
-        icon: FlaskConical,
+        title: 'Confirmar',
+        text: 'Aplica la carga. Las bajas revocan el acceso a la app ese mismo día; nada se borra.',
+        icon: CheckCircle2,
     },
     {
-        title: 'Duplicados',
-        text: 'Se detectan por número de empleado e identificador externo; nunca se sobrescriben.',
-        icon: TriangleAlert,
-    },
-    {
-        title: 'People',
-        text: 'Si está configurado, sincroniza datos de contacto por identificador externo.',
+        title: 'Catálogos',
+        text: 'Sucursal, departamento, subdepartamento, área, puesto y grupo se toman de People.',
         icon: CloudDownload,
+    },
+    {
+        title: 'Archivo CSV',
+        text: 'Alternativa con el archivo exportado de People. Simula primero; los duplicados nunca se sobrescriben.',
+        icon: FileSpreadsheet,
     },
 ];
 </script>
 
 <template>
     <PageHeader
-        title="Importar colaboradores"
-        description="CSV o sincronización con People."
-        :icon="FileUp"
+        title="Cargar desde People"
+        description="Carga inicial y altas y bajas, con vista previa antes de confirmar."
+        :icon="History"
         :back-href="EmployeeController.index.url()"
         back-label="Colaboradores"
         :help="help"
-        help-title="Importación"
-    >
-        <template #actions>
-            <Button variant="outline" as-child>
-                <a :href="EmployeeImportController.template.url()" download>
-                    <Download aria-hidden="true" />
-                    Plantilla CSV
-                </a>
-            </Button>
-        </template>
-    </PageHeader>
+        help-title="Cargar desde People"
+    />
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <SectionCard title="Archivo CSV" :icon="FileSpreadsheet" divided>
-            <form class="grid gap-5" novalidate @submit.prevent="upload">
-                <FileDropzone
-                    v-model="files"
-                    accept=".csv,text/csv,text/plain"
-                    :multiple="false"
-                    :max-files="1"
-                    :max-size-mb="5"
-                    :invalid="Boolean(errors.file)"
-                    title="Arrastra tu CSV aquí"
-                    description="UTF-8, separado por comas o punto y coma · máx. 5 MB"
-                />
-                <p
-                    v-if="errors.file"
-                    class="text-sm text-danger-soft-foreground"
-                >
-                    {{ errors.file }}
-                </p>
+        <SectionCard
+            title="MR LANA People"
+            description="Plantilla activa, altas y bajas."
+            :icon="CloudDownload"
+            divided
+        >
+            <div v-if="people.available" class="grid gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-3 rounded-xl border p-4">
+                    <p class="flex items-center gap-2 text-sm font-semibold">
+                        <span
+                            class="flex size-6 items-center justify-center rounded-full bg-brand-soft text-xs text-brand-soft-foreground"
+                            >1</span
+                        >
+                        Vista previa
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        Lee People sin guardar cambios.
+                    </p>
+                    <Button
+                        variant="outline"
+                        class="mt-auto"
+                        :disabled="loading !== null"
+                        @click="load('preview')"
+                    >
+                        <Spinner v-if="loading === 'preview'" />
+                        <Eye v-else aria-hidden="true" />
+                        Generar vista previa
+                    </Button>
+                </div>
+                <div class="flex flex-col gap-3 rounded-xl border p-4">
+                    <p class="flex items-center gap-2 text-sm font-semibold">
+                        <span
+                            class="flex size-6 items-center justify-center rounded-full bg-brand-soft text-xs text-brand-soft-foreground"
+                            >2</span
+                        >
+                        Confirmar carga
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        {{
+                            people.can_confirm
+                                ? 'Revisa los errores de la vista previa.'
+                                : 'Disponible después de la vista previa.'
+                        }}
+                    </p>
+                    <Button
+                        class="mt-auto"
+                        :disabled="!people.can_confirm || loading !== null"
+                        @click="load('apply')"
+                    >
+                        <Spinner v-if="loading === 'apply'" />
+                        <CheckCircle2 v-else aria-hidden="true" />
+                        Confirmar carga
+                    </Button>
+                </div>
+            </div>
+            <EmptyState
+                v-else
+                size="sm"
+                :icon="CloudDownload"
+                title="People no está configurado"
+                description="Requiere URL y token del servicio. Mientras tanto, usa el archivo CSV exportado de People."
+            />
+        </SectionCard>
 
-                <div
-                    class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-                >
+        <div class="grid h-fit gap-6">
+            <SectionCard
+                title="Archivo de People (CSV)"
+                :icon="FileSpreadsheet"
+                divided
+            >
+                <form class="grid gap-4" novalidate @submit.prevent="upload">
+                    <FileDropzone
+                        v-model="files"
+                        accept=".csv,text/csv,text/plain"
+                        :multiple="false"
+                        :max-files="1"
+                        :max-size-mb="5"
+                        :invalid="Boolean(errors.file)"
+                        title="Arrastra el CSV aquí"
+                        description="UTF-8 · máx. 5 MB"
+                    />
+                    <p
+                        v-if="errors.file"
+                        class="text-sm text-danger-soft-foreground"
+                    >
+                        {{ errors.file }}
+                    </p>
                     <Label
                         for="dry-run"
                         class="flex items-center gap-3 text-sm"
                     >
                         <Switch id="dry-run" v-model="form.dry_run" />
-                        <span>
-                            <span class="font-semibold">Sólo simular</span>
-                            <span
-                                class="block text-xs font-normal text-muted-foreground"
-                                >Valida sin guardar cambios.</span
-                            >
-                        </span>
+                        Sólo simular
                     </Label>
                     <Button
                         type="submit"
+                        variant="outline"
                         :disabled="form.processing || files.length === 0"
                     >
                         <Spinner v-if="form.processing" />
@@ -198,38 +261,21 @@ const help: HelpStep[] = [
                             aria-hidden="true"
                         />
                         <FileUp v-else aria-hidden="true" />
-                        {{ form.dry_run ? 'Simular importación' : 'Importar' }}
+                        {{ form.dry_run ? 'Simular' : 'Cargar archivo' }}
                     </Button>
-                </div>
-            </form>
-        </SectionCard>
-
-        <div class="grid h-fit gap-6">
-            <SectionCard title="MR LANA People" :icon="CloudDownload" divided>
-                <template v-if="people.available">
-                    <Label
-                        for="sync-dry"
-                        class="mb-4 flex items-center gap-3 text-sm"
-                    >
-                        <Switch id="sync-dry" v-model="syncDryRun" />
-                        Sólo simular
-                    </Label>
-                    <Button class="w-full" :disabled="syncing" @click="sync">
-                        <Spinner v-if="syncing" />
-                        <RefreshCw v-else aria-hidden="true" />
-                        Sincronizar ahora
+                    <Button variant="ghost" size="sm" as-child>
+                        <a
+                            :href="EmployeeImportController.template.url()"
+                            download
+                        >
+                            <Download aria-hidden="true" />
+                            Plantilla CSV
+                        </a>
                     </Button>
-                </template>
-                <EmptyState
-                    v-else
-                    size="sm"
-                    :icon="CloudDownload"
-                    title="No configurado"
-                    description="Requiere URL y token del servicio."
-                />
+                </form>
             </SectionCard>
 
-            <SectionCard title="Columnas" padding="sm" variant="muted">
+            <SectionCard title="Columnas del CSV" padding="sm" variant="muted">
                 <div class="flex flex-wrap gap-1.5">
                     <Badge
                         v-for="c in columns"
@@ -272,7 +318,44 @@ const help: HelpStep[] = [
                     />
                 </div>
             </template>
-            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div v-if="isLoad" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <KpiTile
+                    :label="
+                        run.status === 'simulated'
+                            ? 'Altas por aplicar'
+                            : 'Altas'
+                    "
+                    :value="run.stats.created ?? 0"
+                    :icon="UserPlus"
+                    tone="success"
+                />
+                <KpiTile
+                    label="Actualizados"
+                    :value="run.stats.updated ?? 0"
+                    :hint="`Catálogos: ${(run.stats.catalogs_created ?? 0) + (run.stats.catalogs_updated ?? 0)}`"
+                    :icon="RefreshCw"
+                    tone="info"
+                />
+                <KpiTile
+                    :label="
+                        run.status === 'simulated'
+                            ? 'Bajas por aplicar'
+                            : 'Bajas'
+                    "
+                    :value="run.stats.terminated ?? 0"
+                    :icon="UserMinus"
+                    tone="neutral"
+                />
+                <KpiTile
+                    label="Errores"
+                    :value="run.stats.conflicts ?? 0"
+                    :icon="TriangleAlert"
+                    :tone="
+                        (run.stats.conflicts ?? 0) > 0 ? 'danger' : 'neutral'
+                    "
+                />
+            </div>
+            <div v-else class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <KpiTile
                     label="Registros"
                     :value="run.stats.total ?? 0"
@@ -310,10 +393,16 @@ const help: HelpStep[] = [
             v-if="run.conflicts.length"
             :rows="run.conflicts"
             :columns="conflictColumns"
-            :row-key="(row) => `${row.line}-${row.employee_number}-${row.type}`"
+            :row-key="
+                (row) =>
+                    `${row.entity}-${row.external_id}-${row.line}-${row.employee_number}-${row.type}-${row.message}`
+            "
             :server="false"
-            caption="Conflictos de la importación"
+            caption="Errores por registro"
         >
+            <template #cell-entity="{ row }">
+                <span class="text-sm capitalize">{{ row.entity ?? '—' }}</span>
+            </template>
             <template #cell-employee_number="{ row }">
                 <span class="font-mono text-xs">{{
                     row.employee_number ?? '—'
@@ -341,7 +430,11 @@ const help: HelpStep[] = [
         >
             <template v-if="run.status === 'simulated'" #actions>
                 <p class="text-sm text-muted-foreground">
-                    Desactiva «Sólo simular» y vuelve a cargar el archivo.
+                    {{
+                        isLoad
+                            ? 'Revisa los números y confirma la carga.'
+                            : 'Desactiva «Sólo simular» y vuelve a cargar el archivo.'
+                    }}
                 </p>
             </template>
         </EmptyState>
@@ -392,12 +485,7 @@ const help: HelpStep[] = [
                 </button>
             </li>
         </ul>
-        <EmptyState
-            v-else
-            size="sm"
-            :icon="FileUp"
-            title="Aún no hay importaciones"
-        />
+        <EmptyState v-else size="sm" :icon="FileUp" title="Aún no hay cargas" />
     </SectionCard>
 
     <div class="flex justify-end">

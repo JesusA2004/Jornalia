@@ -33,6 +33,9 @@ final readonly class PersonRecord
         public ?string $workModality,
         public ?string $externalId,
         public array $raw = [],
+        public ?string $subdepartmentCode = null,
+        public ?string $areaCode = null,
+        public ?string $groupCode = null,
     ) {}
 
     /**
@@ -71,6 +74,9 @@ final readonly class PersonRecord
             workModality: $v('work_modality'),
             externalId: $v('external_id'),
             raw: array_map(fn ($x) => $x === null || is_array($x) ? null : (string) $x, $row),
+            subdepartmentCode: $v('subdepartment_code'),
+            areaCode: $v('area_code'),
+            groupCode: $v('group_code'),
         );
     }
 

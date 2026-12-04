@@ -32,7 +32,7 @@ final readonly class ReportDefinition
         public bool $requiresEmployee = false,
         public bool $featured = false,
         public ?int $maxDays = null,
-        public array $filters = ['branch', 'department', 'position', 'region', 'employee'],
+        public array $filters = ['branch', 'department', 'position', 'group', 'region', 'employee', 'employees', 'employee_status'],
     ) {}
 
     public function column(string $key): ?ReportColumn

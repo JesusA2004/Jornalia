@@ -112,6 +112,8 @@ final class ScheduleResolver
         return Holiday::query()
             ->whereDate('date', $date)
             ->where('is_mandatory_rest', true)
+            // «Por confirmar» no se aplica hasta su publicación oficial.
+            ->where('pending_confirmation', false)
             // Oficiales globales salvo los que la organización ajustó, más los propios.
             ->effectiveFor($employee->organization_id)
             ->where(fn ($q) => $q->whereNull('work_center_id')->when($workCenterId, fn ($q2) => $q2->orWhere('work_center_id', $workCenterId)))

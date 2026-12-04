@@ -73,6 +73,7 @@ final class RectificationSettings
             ->effectiveFor($organization->id)
             ->whereNull('work_center_id')
             ->where('is_mandatory_rest', true)
+            ->where('pending_confirmation', false)
             ->whereBetween('date', [$day->toDateString(), $day->addDays($remaining * 3 + 14)->toDateString()])
             ->pluck('date')->map(fn ($d) => CarbonImmutable::parse($d)->toDateString())->all();
 

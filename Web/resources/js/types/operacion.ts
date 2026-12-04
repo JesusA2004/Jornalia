@@ -5,7 +5,7 @@
  * Contrato con `app/Http/Controllers/Web/Operacion/**`. Fechas civiles
  * `YYYY-MM-DD`; instantes ISO-8601 en UTC (`...Z`); duraciones en minutos.
  */
-import type { LaravelPaginator, SelectOption } from './app';
+import type { LaravelPaginator, SelectOption, Tone } from './app';
 
 export type Iso = string;
 export type CivilDate = string;
@@ -410,8 +410,63 @@ export type DayDetail = {
     recognized: RecognizedEvent[];
 };
 
+/** Asistencias › Por colaborador: un día de la hoja (cálculo del backend). */
+export type AttendanceSheetDay = {
+    date: string;
+    day_type: 'workday' | 'rest' | 'holiday' | 'unscheduled' | 'none';
+    day_type_label: string;
+    /** Horas locales reconocidas («8:55»), en orden. */
+    punches: string[];
+    status: string | null;
+    result: { label: string; tone: Tone } | null;
+    scheduled_minutes: number | null;
+    attended_minutes: number | null;
+    balance_minutes: number | null;
+    extra_minutes: number | null;
+    late_minutes: number;
+    has_rectifications?: boolean;
+    can_capture_incidence: boolean;
+};
+
+export type AttendanceSheet = {
+    period: 'week' | 'fortnight' | 'month' | 'range';
+    from: string;
+    to: string;
+    employee: {
+        id: number;
+        name: string;
+        number: string;
+        branch: string | null;
+    } | null;
+    days: AttendanceSheetDay[];
+    totals: {
+        scheduled_minutes: number;
+        attended_minutes: number;
+        balance_minutes: number;
+        extra_minutes: number;
+        absences: number;
+        lates: number;
+        omissions: number;
+    } | null;
+    schedule: {
+        id: number;
+        name: string;
+        summary: string;
+        tolerance_minutes: number;
+        break_minutes: number;
+        weekly_minutes: number;
+    } | null;
+};
+
 export type AttendanceIndexProps = {
-    tab: 'jornadas' | 'marcajes';
+    tab: 'jornadas' | 'marcajes' | 'colaborador';
+    /** Sólo en la pestaña «Por colaborador». */
+    sheet?: AttendanceSheet;
+    can?: {
+        capture_incidence: boolean;
+        view_schedule: boolean;
+        manage_schedule: boolean;
+    };
     /** Permiso `punches.export` (la exportación incluye coordenadas). */
     can_export: boolean;
     filters: ListFilters & {
@@ -640,6 +695,48 @@ export type IncidenceTypeOption = SelectOption & {
     approval_route: string | null;
     approval_route_label: string | null;
     omission_punch_type: 'clock_in' | 'clock_out' | null;
+    /** Grupo del selector «¿Qué vas a registrar?». */
+    group: IncidenceGroup | null;
+    /** Texto de la tarjeta en el formulario («Llegar tarde», «Riesgo de trabajo»…). */
+    card_label: string;
+    time_window: 'arrival' | 'departure' | 'both' | null;
+    max_days: number | null;
+    /** Justificante que pide RH (Configuración › Incidencias). */
+    evidence_description: string | null;
+};
+
+export type IncidenceGroup =
+    | 'disability'
+    | 'permission'
+    | 'justified_absence'
+    | 'sanction'
+    | 'omission';
+
+/** Colaborador del buscador del formulario («0119 · Nombre · Sucursal · Puesto»). */
+export type IncidenceFormEmployee = {
+    value: string;
+    name: string;
+    number: string;
+    branch: string | null;
+    position: string | null;
+};
+
+export type IncidenceFormData = {
+    employees: IncidenceFormEmployee[];
+    authorizers: SelectOption[];
+    groups: Array<{ value: IncidenceGroup; label: string }>;
+    sanction_max_days: number;
+};
+
+/**
+ * Prellenado por URL: `/incidencias?nueva=1&employee=<id>&date=YYYY-MM-DD&kind=<grupo|código>`.
+ */
+export type IncidencePrefill = {
+    open: boolean;
+    employee_id: string | null;
+    date: CivilDate | null;
+    group: IncidenceGroup | null;
+    type_id: string | null;
 };
 
 export type IncidenceRow = {
@@ -684,6 +781,9 @@ export type IncidenceIndexProps = {
     evidence_kinds: Record<string, string>;
     can: { create: boolean };
     timezone: string;
+    /** Prop diferida: datos del formulario «Nueva incidencia». */
+    form?: IncidenceFormData | null;
+    prefill: IncidencePrefill | null;
 };
 
 export type IncidenceShowProps = {
@@ -697,6 +797,9 @@ export type IncidenceShowProps = {
         cancelled_at: Iso | null;
         cancellation_reason: string | null;
         external_source: string | null;
+        authorized_arrival: string | null;
+        authorized_departure: string | null;
+        authorizer: string | null;
     };
     attachments: AttachmentRow[];
     decisions: DecisionRow[];
@@ -1071,11 +1174,52 @@ export type ReportExportRow = {
     download_url: string | null;
 };
 
+/** Opciones de los filtros comunes a todos los reportes (ficha 05). */
+export type ReportFilterOptions = ScopeOptions & {
+    positions: SelectOption[];
+    /** Vacío mientras el colaborador no tenga «grupo» en su asignación. */
+    groups: SelectOption[];
+    /** Colaboradores activos en el alcance (para «Seleccionar todos (N)»). */
+    employee_total: number;
+    employee_statuses: SelectOption[];
+};
+
+/** Filtros comunes que viajan del índice a cada reporte. */
+export type ReportCommonFilters = {
+    from: string | null;
+    to: string | null;
+    branch_id: string | null;
+    department_id: string | null;
+    position_id: string | null;
+    group: string | null;
+    employee_ids: string[];
+    employee_status: string | null;
+};
+
 export type ReportIndexProps = {
     catalog: ReportCatalogItem[];
+    options: ReportFilterOptions;
     exports: ReportExportRow[];
     can: { export: boolean };
     timezone: string;
+};
+
+/** Control de firma de la lista semanal (ficha 06). */
+export type ReportSheetControl = {
+    summary: { issued: number; signed: number; pending: number };
+    sheets: Array<{
+        id: number;
+        folio: string;
+        employee: string;
+        employee_number: string;
+        week: string;
+        status: 'pending' | 'signed';
+        overdue: boolean;
+        generations: number;
+        signed_at: Iso | null;
+        scan_url: string | null;
+        register_url: string;
+    }>;
 };
 
 export type ReportShowProps = {
@@ -1091,15 +1235,18 @@ export type ReportShowProps = {
         position_id?: string | null;
         region?: string | null;
         period_unit?: string | null;
+        group?: string | null;
+        employee_ids?: string[];
+        employee_status?: string | null;
     };
-    options: ScopeOptions & {
+    options: ReportFilterOptions & {
         statuses: SelectOption[];
-        positions?: SelectOption[];
         regions?: SelectOption[];
         period_units?: SelectOption[];
     };
     exports: ReportExportRow[];
-    can: { export: boolean };
+    sheet_control?: ReportSheetControl | null;
+    can: { export: boolean; signed_sheets?: boolean };
     timezone: string;
 };
 

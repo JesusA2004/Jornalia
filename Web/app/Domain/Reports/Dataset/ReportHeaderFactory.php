@@ -2,8 +2,10 @@
 
 namespace App\Domain\Reports\Dataset;
 
+use App\Domain\Organization\OfficialCompanyData;
 use App\Domain\Reports\Definition\ReportDefinition;
 use App\Domain\Reports\ReportParameters;
+use App\Domain\Reports\Support\EmployeeGroups;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
@@ -28,7 +30,7 @@ final class ReportHeaderFactory
      */
     public function make(ReportDefinition $definition, ReportParameters $params, User $user, Organization $organization, ?string $folio): ReportHeader
     {
-        [$legalName, $rfc] = $this->legalEntity($params, $organization);
+        [$legalName, $rfc, $address] = $this->legalEntity($params, $organization);
 
         return new ReportHeader(
             title: $definition->title,
@@ -46,13 +48,19 @@ final class ReportHeaderFactory
             filters: $this->describeFilters($params),
             observations: $params->observations,
             logoPath: $this->logoPath($organization),
+            fiscalAddress: $address,
+            systemLogoPath: is_file(public_path('brand/mrclock.png')) ? public_path('brand/mrclock.png') : null,
         );
     }
 
     /**
-     * @return array{0:string,1:?string}
+     * Razón social, RFC y domicilio fiscal. Si la organización no tiene una razón
+     * social única capturada, se usan los datos oficiales de la empresa
+     * (OfficialCompanyData, Constancia de Situación Fiscal).
+     *
+     * @return array{0:string,1:?string,2:?string}
      */
-    private function legalEntity(ReportParameters $params, Organization $organization): array
+    public function legalEntity(ReportParameters $params, Organization $organization): array
     {
         $entity = null;
         if ($params->employeeId !== null) {
@@ -66,13 +74,21 @@ final class ReportHeaderFactory
             $active = LegalEntity::query()->where('active', true)->orderBy('id')->limit(2)->get();
             $entity = $active->count() === 1 ? $active->first() : null;
             if ($active->count() > 1) {
-                return ['Varias razones sociales ('.$organization->name.')', null];
+                return ['Varias razones sociales ('.$organization->name.')', null, null];
             }
         }
 
-        return $entity !== null
-            ? [(string) $entity->legal_name, $entity->rfc ?: null]
-            : [(string) $organization->name, null];
+        if ($entity === null) {
+            return [OfficialCompanyData::LEGAL_NAME, OfficialCompanyData::RFC, OfficialCompanyData::FISCAL_ADDRESS];
+        }
+
+        $official = strtoupper((string) $entity->rfc) === OfficialCompanyData::RFC;
+
+        return [
+            (string) $entity->legal_name,
+            $entity->rfc ?: null,
+            ($entity->fiscal_address ?? null) ?: ($official ? OfficialCompanyData::FISCAL_ADDRESS : null),
+        ];
     }
 
     private function workCenter(ReportParameters $params): string
@@ -124,6 +140,17 @@ final class ReportHeaderFactory
         if ($p->employeeId) {
             $e = Employee::query()->find($p->employeeId);
             $parts[] = 'Colaborador: '.($e ? $e->fullName().' ('.$e->employee_number.')' : "#{$p->employeeId}");
+        }
+        if ($p->group) {
+            $parts[] = 'Grupo: '.EmployeeGroups::label($p->group);
+        }
+        if ($p->employeeIds !== []) {
+            $parts[] = count($p->employeeIds) === 1
+                ? 'Colaborador: '.(Employee::query()->withTrashed()->find($p->employeeIds[0])?->fullName() ?? '#'.$p->employeeIds[0])
+                : 'Colaboradores seleccionados: '.count($p->employeeIds);
+        }
+        if ($p->employeeStatus) {
+            $parts[] = 'Colaboradores: '.($p->employeeStatus === 'active' ? 'activos' : 'bajas e inactivos');
         }
         if ($p->status) {
             $parts[] = 'Estado: '.$p->status;

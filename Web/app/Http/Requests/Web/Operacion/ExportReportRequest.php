@@ -32,6 +32,10 @@ class ExportReportRequest extends FormRequest
             'employee_id' => ['nullable', 'integer', 'min:1'],
             'status' => ['nullable', 'string', 'max:30'],
             'period_unit' => ['nullable', Rule::in(ReportParameters::PERIOD_UNITS)],
+            'group' => ['nullable', 'string', 'max:80'],
+            'employee_ids' => ['nullable', 'array', 'max:2000'],
+            'employee_ids.*' => ['integer', 'min:1'],
+            'employee_status' => ['nullable', Rule::in(ReportParameters::EMPLOYEE_STATUSES)],
             'observations' => ['nullable', 'string', 'max:1000'],
         ];
     }

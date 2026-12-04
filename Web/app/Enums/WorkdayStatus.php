@@ -27,7 +27,7 @@ enum WorkdayStatus: string
             self::RestDay => 'Descanso',
             self::RestDayWorked => 'Descanso trabajado',
             self::Holiday => 'Festivo',
-            self::HolidayWorked => 'Festivo trabajado',
+            self::HolidayWorked => 'Festivo laborado',
             self::Leave => 'Permiso / incapacidad',
             self::Vacation => 'Vacaciones',
             self::Unscheduled => 'Sin horario',

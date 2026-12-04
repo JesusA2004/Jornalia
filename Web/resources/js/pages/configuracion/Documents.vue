@@ -14,6 +14,7 @@ import {
     Plus,
     RotateCcw,
     Send,
+    Settings,
     SquarePen,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -337,8 +338,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Documentos del sistema de registro para acuse."
-        :icon="FileSignature"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Documentos para acuse"
     />

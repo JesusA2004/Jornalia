@@ -32,6 +32,9 @@ Schedule::command('ubicacion:depurar')->dailyAt('02:45')->withoutOverlapping()->
 // Omisiones de checada sin rectificar por más de 2 días → alerta en Cumplimiento.
 Schedule::command('cumplimiento:omisiones')->dailyAt('07:00')->withoutOverlapping()->onOneServer();
 
+// Desde el 1 de diciembre: alerta si faltan los días festivos del año siguiente (sólo avisa).
+Schedule::command('cumplimiento:festivos')->dailyAt('07:05')->withoutOverlapping()->onOneServer();
+
 // Notificaciones: comunicados programados (cada minuto) y avisos automáticos de asistencia (cada 5 min).
 Schedule::command('asistencias:notificaciones --solo-comunicados')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('asistencias:notificaciones --solo-recordatorios')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
@@ -41,6 +44,9 @@ Schedule::command('rectificaciones:vencer')->everyFifteenMinutes()->withoutOverl
 
 // Incidencias aprobadas en Mr. Lana People (sólo si la integración está configurada).
 Schedule::command('people:incidencias')->hourly()->withoutOverlapping()->onOneServer();
+
+// Sistemas conectados: reintento de webhooks salientes pendientes (no crea marcajes).
+Schedule::command('integraciones:webhooks')->everyMinute()->withoutOverlapping()->onOneServer();
 
 // Bajas con fecha programada: revoca acceso a la app y dispositivos el día de la baja.
 Schedule::command('asistencias:revocar-bajas')->hourly()->withoutOverlapping()->onOneServer();

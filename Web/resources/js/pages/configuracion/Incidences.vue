@@ -6,6 +6,7 @@ import {
     Lock,
     Pencil,
     RefreshCcw,
+    Settings,
     ShieldCheck,
     TriangleAlert,
 } from '@lucide/vue';
@@ -73,6 +74,7 @@ const label = (list: Option[], value: string | null) =>
 type TypeForm = {
     requires_evidence: boolean;
     evidence_kind: string | null;
+    evidence_description: string;
     requires_folio: boolean;
     approval_route: string | null;
     employee_requestable: boolean;
@@ -84,6 +86,7 @@ const editing = ref<IncidenceTypeRow | null>(null);
 const form = useForm<TypeForm>({
     requires_evidence: true,
     evidence_kind: null,
+    evidence_description: '',
     requires_folio: false,
     approval_route: 'manager_hr',
     employee_requestable: true,
@@ -95,6 +98,7 @@ function edit(type: IncidenceTypeRow): void {
     form.defaults({
         requires_evidence: type.requires_evidence,
         evidence_kind: type.evidence_kind,
+        evidence_description: type.evidence_description ?? '',
         requires_folio: type.requires_folio,
         approval_route: type.approval_route,
         employee_requestable: type.employee_requestable,
@@ -112,6 +116,7 @@ function save(): void {
     form.transform((d) => ({
         ...d,
         external_code: d.external_code.trim() || null,
+        evidence_description: d.evidence_description.trim() || null,
     })).put(IncidenceTypeController.update.url(editing.value.id), {
         preserveScroll: true,
         onSuccess: () => (open.value = false),
@@ -178,8 +183,8 @@ const help: HelpStep[] = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Catálogo de incidencias y parámetros de rectificaciones."
-        :icon="TriangleAlert"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Incidencias y rectificaciones"
     />
@@ -231,6 +236,12 @@ const help: HelpStep[] = [
                                         class="text-xs text-muted-foreground"
                                     >
                                         + folio</span
+                                    >
+                                    <span
+                                        v-if="type.evidence_description"
+                                        class="block max-w-72 truncate text-xs text-muted-foreground"
+                                        :title="type.evidence_description"
+                                        >{{ type.evidence_description }}</span
                                     >
                                 </template>
                                 <span v-else class="text-muted-foreground"
@@ -407,6 +418,20 @@ const help: HelpStep[] = [
                         v-model="form.evidence_kind"
                         :options="evidence_kinds"
                         placeholder="Selecciona"
+                    />
+                </FormField>
+                <FormField
+                    v-if="form.requires_evidence"
+                    label="Justificante que se pide"
+                    hint="Se muestra al capturar"
+                    :error="form.errors.evidence_description"
+                    v-slot="{ id }"
+                >
+                    <Input
+                        :id="id"
+                        v-model="form.evidence_description"
+                        maxlength="255"
+                        placeholder="Constancia de cita, trámite o formato de permiso firmado."
                     />
                 </FormField>
                 <ToggleRow

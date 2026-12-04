@@ -6,6 +6,7 @@ use App\Domain\Legal\WeeklyOvertimeCalculator;
 use App\Domain\Reports\Builders\AttendanceDays;
 use App\Domain\Reports\ReportParameters;
 use App\Domain\Reports\Support\ReportFormat;
+use App\Enums\WorkdayStatus;
 use App\Models\Employee;
 use App\Models\User;
 use Generator;
@@ -73,6 +74,10 @@ final class NoiExport
         }
         if ($day['_vacation'] && $day['scheduled_minutes'] > 0 && ($concepts['vacation']['enabled'] ?? false)) {
             $out[] = $this->movement($day, $concepts['vacation']['code'], $concepts['vacation']['label'], 'Días', '1');
+        }
+        if (($day['status'] ?? null) === WorkdayStatus::HolidayWorked->value && ($concepts['holiday_worked']['enabled'] ?? false)) {
+            // Festivo laborado: pago adicional doble (art. 75 LFT), un día por movimiento.
+            $out[] = $this->movement($day, $concepts['holiday_worked']['code'], $concepts['holiday_worked']['label'], 'Días', '1');
         }
         if ($day['_late_day'] && ($concepts['late']['enabled'] ?? false)) {
             $out[] = $this->movement($day, $concepts['late']['code'], $concepts['late']['label'], 'Minutos', (string) $day['late_minutes']);

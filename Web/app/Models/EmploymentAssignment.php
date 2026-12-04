@@ -58,6 +58,32 @@ class EmploymentAssignment extends Model
     }
 
     /**
+     * Subdepartamento: departamento hijo (`departments.parent_id`).
+     *
+     * @return BelongsTo<Department, $this>
+     */
+    public function subdepartment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'subdepartment_id')->withTrashed();
+    }
+
+    /**
+     * @return BelongsTo<Area, $this>
+     */
+    public function area(): BelongsTo
+    {
+        return $this->belongsTo(Area::class)->withTrashed();
+    }
+
+    /**
+     * @return BelongsTo<EmployeeGroup, $this>
+     */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(EmployeeGroup::class, 'employee_group_id')->withTrashed();
+    }
+
+    /**
      * @return BelongsTo<Position, $this>
      */
     public function position(): BelongsTo

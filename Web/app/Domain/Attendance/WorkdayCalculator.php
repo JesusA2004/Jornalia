@@ -26,6 +26,9 @@ use Carbon\CarbonImmutable;
  *    (LFT art. 64: si no puede salir del lugar, el descanso es tiempo efectivo).
  *  - Retardo: entrada posterior al inicio + tolerancia; se informa el total de
  *    minutos desde el inicio programado. La tolerancia nunca altera el marcaje.
+ *  - Permiso por hora aprobado (ficha 02): no hay retardo ni salida anticipada
+ *    dentro de la hora autorizada (`justification` = «Retardo justificado»); fuera
+ *    de ella se cuentan los minutos desde la hora autorizada. El marcaje no cambia.
  *  - Tiempo extra registrado: trabajo más allá de lo programado. Nunca se
  *    descarta: alimenta `overtime_records` como «pendiente» para que el jefe lo
  *    autorice o justifique.
@@ -102,16 +105,46 @@ final class WorkdayCalculator
         $late = 0;
         $early = 0;
         $excess = 0;
+        $justified = [];
+        $permission = null;
         if ($shift !== null && $firstIn !== null) {
+            // Permiso por hora aprobado: justifica el retardo o la salida anticipada
+            // dentro de la hora autorizada. El marcaje original no se toca.
+            $permission = $this->timePermission($employee, $date);
             $graceEnd = $shift->startsAt->addMinutes($shift->toleranceMinutes);
             if ($firstIn->gt($graceEnd)) {
                 $late = (int) $shift->startsAt->diffInMinutes($firstIn);
+                $arrival = $this->authorizedTime($permission?->authorized_arrival, $date, $tz, $shift);
+                if ($arrival !== null && $arrival->gt($shift->startsAt)) {
+                    if ($firstIn->lte($arrival->addMinutes($shift->toleranceMinutes))) {
+                        $late = 0;
+                        $justified[] = 'late';
+                    } else {
+                        $late = (int) $arrival->diffInMinutes($firstIn);
+                    }
+                }
             }
             if ($lastOut !== null && ! $open && $lastOut->lt($shift->endsAt)) {
                 $early = (int) $lastOut->diffInMinutes($shift->endsAt);
+                $departure = $this->authorizedTime($permission?->authorized_departure, $date, $tz, $shift);
+                if ($departure !== null && $departure->lt($shift->endsAt)) {
+                    if ($lastOut->gte($departure)) {
+                        $early = 0;
+                        $justified[] = 'early';
+                    } else {
+                        $early = (int) $lastOut->diffInMinutes($departure);
+                    }
+                }
             }
             $comparable = $breaks > 0 ? $scheduled : $shift->spanMinutes();
             $excess = max(0, $worked - $comparable);
+            // Día festivo (ficha 07): no genera retardo ni salida anticipada; si se
+            // trabaja queda como «Festivo laborado» (art. 75 LFT).
+            if ($holiday !== null) {
+                $late = 0;
+                $early = 0;
+                $justified = [];
+            }
         } elseif ($shift === null && $worked > 0) {
             // Trabajo en descanso, festivo o sin horario: todo es excedente a revisar.
             $excess = $worked;
@@ -142,6 +175,8 @@ final class WorkdayCalculator
             'excess_minutes' => $excess,
             'night_minutes' => $night,
             'status' => $status,
+            'justification' => $justified === [] ? null : implode('_', $justified),
+            'justified_incidence_id' => $justified === [] ? null : $permission?->id,
             'has_rectifications' => $rectified,
             'anomalies' => array_values(array_unique($anomalies)),
             'legal_version_code' => $law->versionCode,
@@ -275,6 +310,7 @@ final class WorkdayCalculator
         if ($this->onApproved(VacationRequest::class, $employee, $date)) {
             return WorkdayStatus::Vacation;
         }
+        // Sólo las incidencias de día completo; el permiso por hora no cubre una ausencia.
         if ($this->onApproved(Incidence::class, $employee, $date)) {
             return WorkdayStatus::Leave;
         }
@@ -301,6 +337,38 @@ final class WorkdayCalculator
             ->where('status', ApprovalStatus::Approved)
             ->whereDate('starts_on', '<=', $date)
             ->whereDate('ends_on', '>=', $date)
+            ->when($model === Incidence::class, fn ($q) => $q->whereDoesntHave('type', fn ($t) => $t->whereNotNull('time_window')))
             ->exists();
+    }
+
+    /**
+     * Permiso por hora aprobado (llegar tarde / salir temprano) que cubre el día.
+     */
+    private function timePermission(Employee $employee, string $date): ?Incidence
+    {
+        return Incidence::query()
+            ->where('employee_id', $employee->id)
+            ->where('status', ApprovalStatus::Approved)
+            ->whereDate('starts_on', '<=', $date)
+            ->whereDate('ends_on', '>=', $date)
+            ->whereHas('type', fn ($t) => $t->whereNotNull('time_window'))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Hora autorizada (hora local del centro) como instante UTC dentro del turno;
+     * en turnos que cruzan la medianoche se toma el día siguiente si cae antes del inicio.
+     */
+    private function authorizedTime(?string $time, string $date, string $tz, ScheduledShift $shift): ?CarbonImmutable
+    {
+        if ($time === null || $time === '') {
+            return null;
+        }
+        $at = CarbonImmutable::parse($date.' '.substr($time, 0, 5), $tz)->utc();
+
+        $crossesMidnight = $shift->endsAt->setTimezone($tz)->toDateString() !== $shift->startsAt->setTimezone($tz)->toDateString();
+
+        return $crossesMidnight && $at->lt($shift->startsAt) ? $at->addDay() : $at;
     }
 }

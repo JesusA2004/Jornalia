@@ -21,7 +21,11 @@ final class ReportCatalog
         'tiempo' => 'Tiempo de trabajo',
         'ausencias' => 'Incidencias',
         'nomina' => 'Nómina',
+        'legal' => 'Legal e integridad',
     ];
+
+    /** Orden del índice de Reportes (captura f05). */
+    private const ORDER = ['asistencia_detallada', 'entradas_salidas', 'lista_semanal', 'incidencias', 'horas_extra', 'noi_incidencias', 'inspeccion_laboral'];
 
     /** @var array<string, ReportDefinition>|null */
     private static ?array $cache = null;
@@ -33,7 +37,7 @@ final class ReportCatalog
     {
         if (self::$cache !== null) {
             // El layout NOI depende del ajuste de la organización activa: se rearma siempre.
-            return $withNoi ? self::$cache + ['noi_incidencias' => self::noiDefinition()] : self::$cache;
+            return $withNoi ? self::ordered(self::$cache + ['noi_incidencias' => self::noiDefinition()]) : self::$cache;
         }
 
         $byEmployee = [new ReportGrouping('_employee_key', '_employee_label', 'Subtotal')];
@@ -78,6 +82,21 @@ final class ReportCatalog
             new C('rectification', 'Rectificación', width: 12.5),
             new C('observations', 'Observaciones', width: 16),
         ];
+        $punchCols = [
+            ...$emp(false),
+            new C('sequence', 'Secuencia', 'number', width: 8),
+            new C('local_date', 'Fecha', 'date', width: 9),
+            new C('server_time', 'Hora servidor', 'datetime', width: 14),
+            new C('type_label', 'Tipo', width: 10),
+            new C('recognized_time', 'Hora reconocida', 'datetime', width: 14),
+            new C('origin_label', 'Origen del marcaje', width: 12),
+            new C('auth_label', 'Autenticación', width: 11),
+            new C('device', 'Dispositivo', width: 11),
+            new C('status_label', 'Estado', width: 8),
+            new C('location', 'Ubicación (precisión)', width: 15),
+            new C('anomalies', 'Anomalías', width: 14),
+            new C('hash', 'Hash', 'hash', width: 14),
+        ];
         $overtimeCols = fn (array $minutes) => [
             ...$emp(),
             ...$day,
@@ -101,21 +120,44 @@ final class ReportCatalog
         $defs = [
             'asistencia_detallada' => [
                 'title' => 'Asistencias', 'category' => 'asistencia', 'builder' => 'days',
-                'description' => 'Entradas, salidas y tiempo trabajado por día.',
+                'description' => 'Entradas, salidas y tiempo trabajado por día · equivale a «Hojas de asistencia»',
                 'options' => ['events' => true], 'groupings' => $byEmployeeWeek, 'paper' => 'legal', 'columns' => $detailed, 'status' => $status,
+            ],
+            'entradas_salidas' => [
+                'title' => 'Entradas y salidas del día', 'category' => 'asistencia', 'builder' => 'records', 'max_days' => 31, 'landscape' => false,
+                'description' => 'Marcajes del día por hora: entrada, salida a comer, regreso, salida y puntualidad',
+                'options' => ['query' => 'day_punches', 'default_days' => 1],
+                'groupings' => [new ReportGrouping('_date_key', '_date_label', 'Subtotal', subtotals: false)],
+                'columns' => [
+                    new C('employee_name', 'Colaborador', width: 22), new C('employee_number', 'Número', width: 8), new C('branch', 'Sucursal', width: 13),
+                    new C('time', 'Hora', 'time', width: 7), new C('punch_type', 'Tipo de marcaje', width: 12), new C('origin', 'Origen', width: 10),
+                    new C('punctuality', 'Puntualidad', width: 14),
+                ],
+            ],
+            'lista_semanal' => [
+                'title' => 'Lista semanal para firma', 'category' => 'asistencia', 'builder' => 'weekly', 'max_days' => 92,
+                'description' => 'Tarjeta de asistencia por colaborador, con leyenda de conformidad y firma · PDF por lote',
+                'options' => ['default' => 'last_week'], 'groupings' => $byEmployeeWeek,
+                'columns' => [
+                    ...$emp(),
+                    new C('day_label', 'Día', width: 7), new C('clock_in', 'Entrada', width: 7), new C('meal_out', 'Salida a comer', width: 8),
+                    new C('meal_back', 'Regreso', width: 7), new C('clock_out', 'Salida', width: 7),
+                    new C('worked_minutes', 'Trabajado', 'minutes', sum: true, width: 8), new C('late_minutes', 'Retardo', 'minutes', sum: true, width: 7),
+                    new C('extra_minutes', 'T. extra', 'minutes', sum: true, width: 7), new C('incidence', 'Incidencia', width: 12),
+                ],
             ],
             'incidencias' => [
                 'title' => 'Incidencias', 'category' => 'ausencias', 'builder' => 'days',
-                'description' => 'Faltas, retardos, omisiones, permisos y vacaciones.',
+                'description' => 'Incapacidades, permisos, faltas, retardos, omisiones y vacaciones, con su evidencia',
                 'options' => ['filter' => 'incidence', 'events' => true], 'groupings' => $byEmployee,
                 'columns' => [...$emp(), ...$day, $schedule, new C('first_in', 'Entrada', 'time', width: 7), new C('last_out', 'Salida', 'time', width: 7),
                     new C('late_minutes', 'Retardo', 'minutes', sum: true, width: 7), new C('early_leave_minutes', 'Salida anticipada', 'minutes', sum: true, width: 7.5),
-                    new C('incidence', 'Incidencia', width: 12), new C('omission', 'Omisión', width: 10), new C('status_label', 'Estado', width: 10),
+                    new C('incidence', 'Incidencia', width: 12), new C('evidence', 'Evidencia', width: 9), new C('omission', 'Omisión', width: 10), new C('status_label', 'Estado', width: 10),
                     new C('rectification', 'Rectificación', width: 12), new C('observations', 'Observaciones', width: 16)],
             ],
             'horas_extra' => [
                 'title' => 'Horas extra', 'category' => 'tiempo', 'builder' => 'overtime', 'status' => $approval,
-                'description' => 'Tiempo extra por semana: dobles, triples y autorizado.',
+                'description' => 'Tiempo extra por semana: dobles, triples y autorizado',
                 'options' => ['only' => 'all'], 'groupings' => $byEmployee,
                 'columns' => $overtimeCols([
                     new C('recorded_excess_minutes', 'Tiempo extra registrado', 'minutes', sum: true), new C('double_minutes', 'Dobles', 'minutes', sum: true),
@@ -124,11 +166,18 @@ final class ReportCatalog
                     new C('pending_minutes', 'Pendiente', 'minutes', sum: true),
                 ]),
             ],
+            'inspeccion_laboral' => [
+                'title' => 'Reporte para inspección laboral', 'category' => 'legal', 'builder' => 'records', 'paper' => 'legal', 'featured' => true,
+                'description' => 'Registro original de marcajes con verificación de integridad, para la autoridad',
+                'options' => ['query' => 'punches', 'integrity' => true],
+                'columns' => [...$punchCols, new C('previous_hash', 'Hash anterior', 'hash', width: 14)],
+            ],
         ];
 
         $out = [];
         foreach ($defs as $key => $d) {
-            $filters = ['branch', 'department', 'position', 'region', 'employee'];
+            // Filtros comunes a todos los reportes (ficha 05).
+            $filters = ['branch', 'department', 'position', 'group', 'region', 'employee', 'employees', 'employee_status'];
             if (! empty($d['status'])) {
                 $filters[] = 'status';
             }
@@ -154,7 +203,23 @@ final class ReportCatalog
 
         self::$cache = $out;
 
-        return $withNoi ? $out + ['noi_incidencias' => self::noiDefinition()] : $out;
+        return $withNoi ? self::ordered($out + ['noi_incidencias' => self::noiDefinition()]) : $out;
+    }
+
+    /**
+     * @param  array<string, ReportDefinition>  $defs
+     * @return array<string, ReportDefinition>
+     */
+    private static function ordered(array $defs): array
+    {
+        $out = [];
+        foreach (self::ORDER as $key) {
+            if (isset($defs[$key])) {
+                $out[$key] = $defs[$key];
+            }
+        }
+
+        return $out + $defs;
     }
 
     private static function noiDefinition(): ReportDefinition
@@ -162,7 +227,7 @@ final class ReportCatalog
         return new ReportDefinition(
             key: 'noi_incidencias',
             title: 'Nómina NOI',
-            description: 'Archivo de faltas, incidencias y horas extra para NOI.',
+            description: 'Archivo de faltas, incidencias y horas extra para NOI',
             category: 'nomina',
             categoryLabel: self::CATEGORIES['nomina'],
             builder: 'noi',

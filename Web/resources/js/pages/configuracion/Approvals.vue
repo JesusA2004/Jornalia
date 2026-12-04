@@ -7,6 +7,7 @@ import {
     FileClock,
     GitBranch,
     Plus,
+    Settings,
     Sunrise,
     TimerReset,
     TriangleAlert,
@@ -145,8 +146,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Quién autoriza cada tipo de solicitud."
-        :icon="GitBranch"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Flujos de autorización"
     />

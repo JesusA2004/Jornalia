@@ -5,9 +5,11 @@ namespace App\Domain\Integrations\People;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Workforce\WorkforceService;
 use App\Enums\EmployeeStatus;
+use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\EmployeeGroup;
 use App\Models\IntegrationRun;
 use App\Models\Position;
 use App\Models\User;
@@ -66,6 +68,10 @@ final class PeopleStructureSynchronizer
             DB::beginTransaction();
             try {
                 $this->syncDepartments($source);
+                if ($source instanceof PeopleCatalogSource) {
+                    $this->syncAreas($source);
+                    $this->syncGroups($source);
+                }
                 $this->syncPositions($source);
                 $this->syncBranches($source);
                 $this->syncTerminations($by, $source, $since ? CarbonImmutable::parse($since)->subDay()->toDateString() : null);
@@ -123,6 +129,30 @@ final class PeopleStructureSynchronizer
                 continue;
             }
             $this->savepoint(fn () => Department::query()->whereKey($id)->update(['parent_id' => $parentId]));
+        }
+    }
+
+    private function syncAreas(PeopleCatalogSource $source): void
+    {
+        foreach ($source->areas() as $row) {
+            $extra = [];
+            if (filled($row['department_id'] ?? null)) {
+                $departmentId = $this->localId(Department::class, (string) $row['department_id']);
+                if ($departmentId === null) {
+                    $this->issue('área', $this->str($row['id'] ?? null), 'unknown_reference', "No existe el departamento «{$row['department_id']}» del área.");
+
+                    continue;
+                }
+                $extra['department_id'] = $departmentId;
+            }
+            $this->upsert(Area::class, 'área', $row, $extra);
+        }
+    }
+
+    private function syncGroups(PeopleCatalogSource $source): void
+    {
+        foreach ($source->groups() as $row) {
+            $this->upsert(EmployeeGroup::class, 'grupo', $row, []);
         }
     }
 
@@ -204,7 +234,7 @@ final class PeopleStructureSynchronizer
     /**
      * Crea, vincula o actualiza un catálogo por identificador externo.
      *
-     * @param  class-string<Department|Position|Branch>  $class
+     * @param  class-string<Department|Position|Branch|Area|EmployeeGroup>  $class
      * @param  array<string, mixed>  $row
      * @param  array<string, mixed>  $extra
      */
@@ -281,7 +311,7 @@ final class PeopleStructureSynchronizer
     /**
      * Identificador local del registro de People, aunque esté dado de baja.
      *
-     * @param  class-string<Branch|Department|Position>  $class
+     * @param  class-string<Branch|Department|Position|Area|EmployeeGroup>  $class
      */
     private function localId(string $class, string $externalId): ?int
     {

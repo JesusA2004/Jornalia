@@ -57,6 +57,16 @@ class Incidence extends Model
     }
 
     /**
+     * Persona designada para autorizar al capturar (catálogo del formulario).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function authorizer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'authorizer_user_id');
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function reviewedBy(): BelongsTo

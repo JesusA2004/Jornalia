@@ -72,6 +72,8 @@ return [
             'overtime_double' => ['code' => 'HORAS_EXTRA_DOBLES', 'label' => 'Horas extra dobles', 'enabled' => true],
             'overtime_triple' => ['code' => 'HORAS_EXTRA_TRIPLES', 'label' => 'Horas extra triples', 'enabled' => true],
             'late' => ['code' => 'RETARDO', 'label' => 'Retardo (minutos)', 'enabled' => false],
+            // Festivo laborado: pago adicional doble al salario del día (art. 75 LFT). Un movimiento por día.
+            'holiday_worked' => ['code' => 'FESTIVO_LABORADO', 'label' => 'Festivo laborado (pago doble, art. 75 LFT)', 'enabled' => true],
         ],
         // Código de tipo de incidencia del sistema => clave de NOI. Si un tipo no
         // aparece, se usa su propio código.

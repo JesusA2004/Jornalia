@@ -3,10 +3,10 @@ import { useForm } from '@inertiajs/vue3';
 import {
     ArrowDown,
     ArrowUp,
-    Calculator,
     Columns3,
     FileSpreadsheet,
     Plus,
+    Settings,
     Tags,
     Utensils,
     X,
@@ -218,8 +218,8 @@ const help: HelpStep[] = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Exportación para NOI y pausa de comida."
-        :icon="Calculator"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Nómina"
     />

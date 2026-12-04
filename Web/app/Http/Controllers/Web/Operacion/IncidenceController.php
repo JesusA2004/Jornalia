@@ -15,6 +15,7 @@ use App\Http\Requests\Web\Operacion\StoreIncidenceRequest;
 use App\Models\Incidence;
 use App\Models\IncidenceType;
 use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -30,6 +31,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class IncidenceController extends Controller
 {
+    /** Alias en español del parámetro `kind` del prellenado. */
+    public const KIND_ALIASES = [
+        'incapacidad' => 'disability',
+        'permiso' => 'permission',
+        'falta_justificada' => 'justified_absence',
+        'falta_sancion' => 'sanction',
+        'omision' => 'omission',
+    ];
+
     public const CATEGORIES = [
         'absence' => 'Ausencia',
         'leave' => 'Permiso',
@@ -95,14 +105,74 @@ final class IncidenceController extends Controller
             'evidence_kinds' => IncidenceCatalog::EVIDENCE_KINDS,
             'can' => ['create' => $user->can('incidences.create')],
             'timezone' => $this->scope->timezone(),
+            // Formulario «Nueva incidencia» (fichas 01 y 02): sólo si puede registrar.
+            'form' => $user->can('incidences.create') ? Inertia::defer(fn () => [
+                'employees' => $this->formEmployees($user),
+                'authorizers' => $this->service->authorizerOptions($user, (int) app(CurrentOrganization::class)->id()),
+                'groups' => array_map(fn ($value, $label) => ['value' => $value, 'label' => $label], array_keys(IncidenceCatalog::GROUPS), IncidenceCatalog::GROUPS),
+                'sanction_max_days' => IncidenceCatalog::SANCTION_MAX_DAYS,
+            ]) : null,
+            'prefill' => $user->can('incidences.create') ? $this->prefill($request) : null,
         ]);
+    }
+
+    /**
+     * Prellenado desde otras pantallas (p. ej. Asistencias › Por colaborador):
+     * `?nueva=1&employee=<id>&date=YYYY-MM-DD&kind=<grupo|código>`.
+     *
+     * @return array{open:bool, employee_id:?string, date:?string, group:?string, type_id:?string}
+     */
+    private function prefill(Request $request): array
+    {
+        $employee = (int) $request->query('employee', 0);
+        $date = (string) $request->query('date', '');
+        $kind = (string) $request->query('kind', '');
+
+        $group = self::KIND_ALIASES[$kind] ?? (array_key_exists($kind, IncidenceCatalog::GROUPS) ? $kind : null);
+        $typeId = null;
+        if ($group === null && ($definition = IncidenceCatalog::definition(strtoupper($kind))) !== null) {
+            $group = $definition['group'];
+            $typeId = IncidenceType::query()->where('active', true)->where('code', $definition['code'])->value('id');
+        }
+
+        return [
+            'open' => $request->boolean('nueva'),
+            'employee_id' => $employee > 0 && $this->scope->canAccessEmployee($request->user(), $employee) ? (string) $employee : null,
+            'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 && checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4)) ? $date : null,
+            'group' => $group,
+            'type_id' => $typeId !== null ? (string) $typeId : null,
+        ];
+    }
+
+    /**
+     * Colaboradores activos del alcance con número, sucursal y puesto vigentes
+     * («0119 · Luis Torres Mendoza · Córdoba · Gestor de crédito»).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function formEmployees(User $user): array
+    {
+        $options = $this->scope->employeeOptions($user, 1000);
+        $cards = $this->scope->employeeCards(array_map(fn ($o) => (int) $o['value'], $options));
+
+        return array_values(array_map(function (array $o) use ($cards) {
+            $card = $cards[(int) $o['value']] ?? null;
+
+            return [
+                'value' => $o['value'],
+                'name' => $o['label'],
+                'number' => $o['description'],
+                'branch' => $card['branch'] ?? null,
+                'position' => $card['position'] ?? null,
+            ];
+        }, $options));
     }
 
     public function show(ListFiltersRequest $request, int $incidence): Response
     {
         $user = $request->user();
         $i = $this->find($user, $incidence);
-        $i->load(['type', 'requestedBy:id,name', 'reviewedBy:id,name', 'cancelledBy:id,name', 'attachments.uploadedBy:id,name', 'decisions.decidedBy:id,name']);
+        $i->load(['type', 'requestedBy:id,name', 'reviewedBy:id,name', 'cancelledBy:id,name', 'authorizer:id,name', 'attachments.uploadedBy:id,name', 'decisions.decidedBy:id,name']);
 
         return Inertia::render('incidencias/Show', [
             'incidence' => $this->row($i, $this->scope->employeeCards([$i->employee_id])[$i->employee_id] ?? null, $user) + [
@@ -115,6 +185,9 @@ final class IncidenceController extends Controller
                 'cancellation_reason' => $i->cancellation_reason,
                 'rectification_request_id' => $i->rectification_request_id,
                 'external_source' => $i->external_source,
+                'authorized_arrival' => $i->authorized_arrival ? substr((string) $i->authorized_arrival, 0, 5) : null,
+                'authorized_departure' => $i->authorized_departure ? substr((string) $i->authorized_departure, 0, 5) : null,
+                'authorizer' => $i->authorizer?->name,
             ],
             'attachments' => ApprovalPresenter::attachments($i->attachments, fn ($a) => route('incidencias.evidence', [$i->id, $a->id])),
             'decisions' => ApprovalPresenter::decisions($i->decisions),
@@ -133,6 +206,8 @@ final class IncidenceController extends Controller
 
         /** @var list<UploadedFile> $files */
         $files = array_values(array_filter((array) $request->file('evidence', []), fn ($f) => $f instanceof UploadedFile));
+        /** @var list<UploadedFile> $st7 */
+        $st7 = array_values(array_filter((array) $request->file('st7', []), fn ($f) => $f instanceof UploadedFile));
 
         $created = $this->service->submit($user, $employee, [
             'incidence_type_id' => (int) $data['incidence_type_id'],
@@ -142,7 +217,10 @@ final class IncidenceController extends Controller
             'minutes' => $data['minutes'] ?? null,
             'folio' => $data['folio'] ?? null,
             'proposed_time' => $data['proposed_time'] ?? null,
-        ], $files, $onBehalf);
+            'authorized_arrival' => $data['authorized_arrival'] ?? null,
+            'authorized_departure' => $data['authorized_departure'] ?? null,
+            'authorizer_user_id' => (int) $data['authorizer_user_id'],
+        ], $files, $onBehalf, $st7);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => match (true) {
             $created->rectification_request_id !== null => 'Omisión registrada: se abrió una rectificación para firma del colaborador.',
@@ -235,6 +313,11 @@ final class IncidenceController extends Controller
             'approval_route' => $t->approval_route,
             'approval_route_label' => IncidenceCatalog::APPROVAL_ROUTES[$t->approval_route] ?? null,
             'omission_punch_type' => $t->omission_punch_type,
+            'group' => $t->group(),
+            'card_label' => IncidenceCatalog::definition($t->code)['label'] ?? $t->name,
+            'time_window' => $t->time_window,
+            'max_days' => $t->max_days,
+            'evidence_description' => $t->evidence_description,
         ];
     }
 

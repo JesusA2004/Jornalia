@@ -6,7 +6,7 @@ import {
     Cable,
     FileClock,
     MapPinned,
-    ServerCog,
+    Settings,
     Smartphone,
 } from '@lucide/vue';
 import PlatformSettingsController from '@/actions/App/Http/Controllers/Web/Admin/PlatformSettingsController';
@@ -79,8 +79,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Conservación, notificaciones e integraciones."
-        :icon="ServerCog"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Sistema"
     />

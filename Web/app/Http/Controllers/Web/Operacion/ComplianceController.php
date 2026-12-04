@@ -43,6 +43,7 @@ final class ComplianceController extends Controller
         'missing_clock_in' => 'Omisión de checada de entrada',
         'overtime_near_limit' => 'Tiempo extra cerca del tope semanal',
         'unrectified_omission' => 'Omisión sin rectificar (más de 2 días)',
+        'holidays_next_year_missing' => 'Días festivos del año siguiente sin cargar',
         'clock_skew' => 'Diferencia de hora del dispositivo',
         'punch_without_agreement' => 'Marcaje sin conexión sin convenio o aviso firmado',
         'registration_documents_unpublished' => 'Convenio o aviso de privacidad sin publicar',

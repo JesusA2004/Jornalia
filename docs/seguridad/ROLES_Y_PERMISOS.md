@@ -13,6 +13,7 @@ Fuente de verdad: `Web/app/Domain/Security/PermissionCatalog.php` (catálogo y r
 
 | Rol | Para quién | Resumen |
 |---|---|---|
+| Administrador general | Dirección del sistema (decisión del dueño, dic-2026) | **Todos** los permisos: usuarios, roles, operación, configuración e integraciones. Es la única excepción a la separación de funciones; aun así nadie autoriza su propio registro ni lo que capturó, y la firma del colaborador sigue siendo obligatoria. La instalación (`asistencias:instalar`) asigna este rol al primer usuario. |
 | Administrador de plataforma | Sistemas | Usuarios, roles, organización, configuración técnica, integraciones, kioscos, revocar dispositivos y verificación de integridad. **Sin** permisos operativos: no autoriza, valida, rectifica, firma ni registra por otro. |
 | Administrador RH | Recursos Humanos | Operación completa: valida y aplica rectificaciones (también extemporáneas), normativa, catálogo de incidencias, documentos, horarios, dispositivos. **No** administra usuarios ni roles. |
 | Dirección | Dirección general | Consulta de su alcance, reportes y autorización de horas extra. Sin ubicación en tiempo real. |
@@ -30,6 +31,14 @@ Equivalencias aplicadas por la migración `2026_11_24_120000` (y `asistencias:ro
 | Administrador de empresa | Administrador de plataforma | Pierde todo permiso operativo. Quien hacía operación de RH debe recibir «Administrador RH» **en otro usuario**. |
 | Recursos Humanos | Administrador RH | Recibe los permisos nuevos (validación, extemporáneas, normativa, catálogo). |
 | Auditor de cumplimiento | Contraloría | Queda en sólo lectura. |
+
+### Permisos nuevos (dic-2026)
+
+| Permiso | Para qué | Operativo |
+|---|---|---|
+| `employees.bulk_update` | Edición en grupo de colaboradores | No |
+| `reports.signed_sheets` | Registrar listas semanales firmadas (escaneo) | Sí |
+| `api_clients.view` / `api_clients.manage` | Ver / administrar sistemas conectados a la API (2FA para `manage`) | No |
 
 ## Reglas duras
 

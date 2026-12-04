@@ -4,8 +4,8 @@ import {
     Briefcase,
     Check,
     Clock3,
-    LocateFixed,
     PauseCircle,
+    Settings,
     Trash2,
 } from '@lucide/vue';
 import { ref } from 'vue';
@@ -109,8 +109,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Ubicación: reglas de uso y conservación."
-        :icon="LocateFixed"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Ubicación"
     />

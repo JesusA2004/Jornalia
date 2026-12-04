@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
 final class WorkforceService
 {
     /** Campos de asignación con vigencia. */
-    public const ASSIGNMENT_FIELDS = ['work_center_id', 'branch_id', 'department_id', 'position_id', 'supervisor_employee_id', 'schedule_id', 'attendance_policy_id'];
+    public const ASSIGNMENT_FIELDS = ['work_center_id', 'branch_id', 'department_id', 'subdepartment_id', 'area_id', 'position_id', 'employee_group_id', 'supervisor_employee_id', 'schedule_id', 'attendance_policy_id'];
 
     public function __construct(
         private readonly AuditLogger $audit,

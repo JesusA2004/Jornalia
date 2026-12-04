@@ -31,6 +31,7 @@ class IncidenceType extends Model
             'active' => 'boolean',
             'valid_from' => 'date',
             'valid_to' => 'date',
+            'max_days' => 'integer',
         ];
     }
 
@@ -47,6 +48,33 @@ class IncidenceType extends Model
     public function isOmission(): bool
     {
         return filled($this->omission_punch_type);
+    }
+
+    /**
+     * Permiso por hora (llegar tarde / salir temprano): no cubre el día completo,
+     * sólo justifica el retardo o la salida anticipada dentro de la hora autorizada.
+     */
+    public function isTimePermission(): bool
+    {
+        return in_array($this->time_window, ['arrival', 'departure', 'both'], true);
+    }
+
+    public function needsArrival(): bool
+    {
+        return in_array($this->time_window, ['arrival', 'both'], true);
+    }
+
+    public function needsDeparture(): bool
+    {
+        return in_array($this->time_window, ['departure', 'both'], true);
+    }
+
+    /**
+     * Grupo del selector del formulario (Incapacidad, Permiso, Falta justificada…).
+     */
+    public function group(): ?string
+    {
+        return IncidenceCatalog::definition($this->code)['group'] ?? null;
     }
 
     /**

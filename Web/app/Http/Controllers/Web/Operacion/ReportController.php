@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Operacion;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Reports\Builders\WeeklySheets;
 use App\Domain\Reports\Dataset\DatasetRow;
 use App\Domain\Reports\Definition\ReportDefinition;
 use App\Domain\Reports\GenerateReportExport;
@@ -10,16 +11,22 @@ use App\Domain\Reports\ReportCatalog;
 use App\Domain\Reports\ReportExporter;
 use App\Domain\Reports\ReportParameters;
 use App\Domain\Reports\ReportSources;
+use App\Domain\Reports\SignedSheets;
+use App\Domain\Reports\Support\EmployeeGroups;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Web\Operacion\Support\OperacionScope;
 use App\Http\Requests\Web\Operacion\ExportReportRequest;
 use App\Http\Requests\Web\Operacion\ListFiltersRequest;
 use App\Http\Requests\Web\Operacion\ReportPreviewRequest;
+use App\Models\AttendanceSheet;
 use App\Models\Branch;
 use App\Models\Position;
 use App\Models\ReportExport;
+use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -54,6 +61,7 @@ final class ReportController extends Controller
                 'featured' => $d->featured,
                 'requires_employee' => $d->requiresEmployee,
             ], ReportCatalog::definitions())),
+            'options' => $this->commonOptions($request),
             'exports' => $this->recentExports($request),
             'can' => ['export' => $user->can('reports.export')],
             'timezone' => $this->scope->timezone(),
@@ -66,7 +74,13 @@ final class ReportController extends Controller
         abort_if($definition === null, 404);
         $user = $request->user();
         $filters = $request->filters();
-        $defaultDays = $definition->key === 'asistencia_diaria' ? 1 : 7;
+        $defaultDays = (int) ($definition->options['default_days'] ?? 7);
+        if (($definition->options['default'] ?? null) === 'last_week' && empty($filters['from']) && empty($filters['to'])) {
+            // Lista semanal: por omisión, la última semana completa (lunes a domingo).
+            $monday = $this->scope->today()->startOfWeek(CarbonImmutable::MONDAY)->subWeek();
+            $filters['from'] = $monday->toDateString();
+            $filters['to'] = $monday->addDays(6)->toDateString();
+        }
         [$from, $to] = $this->scope->period($filters['from'] ?? null, $filters['to'] ?? null, $defaultDays, $definition->maxDays ?? 400);
 
         $params = ReportParameters::fromArray([...$filters, 'from' => $from->toDateString(), 'to' => $to->toDateString()], $this->scope->timezone(), $definition->maxDays);
@@ -120,14 +134,13 @@ final class ReportController extends Controller
                 'employee_id' => isset($filters['employee_id']) ? (string) $filters['employee_id'] : null,
                 'status' => $filters['status'] ?? null,
                 'period_unit' => $filters['period_unit'] ?? null,
+                'group' => $filters['group'] ?? null,
+                'employee_ids' => array_map('strval', $params->employeeIds),
+                'employee_status' => $params->employeeStatus,
             ],
             'options' => [
-                'branches' => $this->scope->branchOptions($user),
-                'departments' => $this->scope->departmentOptions(),
-                'positions' => Position::query()->orderBy('name')->get(['id', 'name'])
-                    ->map(fn (Position $p) => ['value' => (string) $p->id, 'label' => (string) $p->name])->values()->all(),
+                ...$this->commonOptions($request),
                 'regions' => $this->regionOptions($request),
-                'employees' => $this->scope->employeeOptions($user),
                 'statuses' => $definition->statusOptions,
                 'period_units' => [
                     ['value' => 'week', 'label' => 'Semanal'],
@@ -136,9 +149,42 @@ final class ReportController extends Controller
                 ],
             ],
             'exports' => $this->recentExports($request, $report),
-            'can' => ['export' => $user->can('reports.export')],
+            'sheet_control' => $definition->builder === 'weekly' ? $this->sheetControl($user, $params) : null,
+            'can' => ['export' => $user->can('reports.export'), 'signed_sheets' => $user->can('reports.signed_sheets')],
             'timezone' => $this->scope->timezone(),
         ]);
+    }
+
+    /**
+     * Registra la lista semanal entregada firmada (escaneo PDF o imagen).
+     */
+    public function registerSigned(Request $request, SignedSheets $sheets, int $sheet): RedirectResponse
+    {
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ], [], ['file' => 'lista firmada', 'notes' => 'observaciones']);
+        $model = AttendanceSheet::query()->findOrFail($sheet);
+        abort_unless($this->scope->canAccessEmployee($request->user(), $model->employee_id), 404);
+
+        $sheets->registerSigned($model, $request->file('file'), $request->user(), $data['notes'] ?? null);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Lista {$model->folio} registrada como firmada."]);
+
+        return back();
+    }
+
+    /**
+     * Descarga el escaneo de una lista firmada.
+     */
+    public function signedScan(Request $request, AuditLogger $audit, int $sheet): StreamedResponse
+    {
+        $model = AttendanceSheet::query()->findOrFail($sheet);
+        abort_unless($this->scope->canAccessEmployee($request->user(), $model->employee_id), 404);
+        $file = $model->signedAttachment;
+        abort_unless($file !== null && Storage::disk($file->disk)->exists($file->path), 404);
+        $audit->log('attendance_sheet.scan_downloaded', $model, "Descargó la lista firmada {$model->folio}", ['folio' => $model->folio, 'sha256' => $file->sha256]);
+
+        return Storage::disk($file->disk)->download($file->path, $model->folio.'-firmada.'.pathinfo($file->original_name, PATHINFO_EXTENSION));
     }
 
     public function export(ExportReportRequest $request, ReportSources $sources, AuditLogger $audit): RedirectResponse
@@ -213,6 +259,68 @@ final class ReportController extends Controller
         if ($params->employeeId !== null) {
             abort_unless($this->scope->canAccessEmployee($request->user(), $params->employeeId), 404);
         }
+        if ($params->employeeIds !== []) {
+            $allowed = $this->scope->employees($request->user())->withTrashed()->whereIn('employees.id', $params->employeeIds)->count();
+            abort_unless($allowed === count($params->employeeIds), 404);
+        }
+    }
+
+    /**
+     * Opciones de los filtros comunes a todos los reportes (ficha 05): sucursal,
+     * departamento, puesto, grupo, colaboradores y estado del colaborador.
+     *
+     * @return array<string, mixed>
+     */
+    private function commonOptions(ListFiltersRequest $request): array
+    {
+        $user = $request->user();
+
+        return [
+            'branches' => $this->scope->branchOptions($user),
+            'departments' => $this->scope->departmentOptions(),
+            'positions' => array_values(Position::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Position $p) => ['value' => (string) $p->id, 'label' => (string) $p->name])->all()),
+            'groups' => EmployeeGroups::options($this->current->id()),
+            'employees' => $this->scope->employeeOptions($user, 1000),
+            'employee_total' => $this->scope->employees($user)->where('status', 'active')->count(),
+            'employee_statuses' => [
+                ['value' => 'active', 'label' => 'Activos'],
+                ['value' => 'inactive', 'label' => 'Bajas e inactivos'],
+            ],
+        ];
+    }
+
+    /**
+     * Control de firma de la lista semanal: resumen y hojas emitidas del periodo.
+     *
+     * @return array<string, mixed>
+     */
+    private function sheetControl(User $user, ReportParameters $params): array
+    {
+        $today = $this->scope->today();
+        $lastClosed = $today->startOfWeek(CarbonImmutable::MONDAY)->subWeek()->toDateString();
+        $weeks = WeeklySheets::fullWeeks($params);
+        $service = app(SignedSheets::class);
+        $rows = $service->query($user, $weeks)->with(['employee:id,first_name,last_name,second_last_name,employee_number'])
+            ->orderByRaw("FIELD(status, 'pending', 'signed')")->orderBy('week_start')->orderBy('folio')
+            ->limit(300)->get();
+
+        return [
+            'summary' => $service->summary($user, $weeks, $today),
+            'sheets' => array_values($rows->map(fn (AttendanceSheet $s) => [
+                'id' => $s->id,
+                'folio' => $s->folio,
+                'employee' => $s->employee?->fullName() ?? '—',
+                'employee_number' => (string) ($s->employee->employee_number ?? ''),
+                'week' => WeeklySheets::weekLabel(CarbonImmutable::parse($s->week_start->toDateString())),
+                'status' => $s->status,
+                'overdue' => $s->status === AttendanceSheet::PENDING && $s->week_start->toDateString() <= $lastClosed,
+                'generations' => $s->generations,
+                'signed_at' => OperacionScope::iso($s->signed_received_at),
+                'scan_url' => $s->signed_attachment_id !== null ? route('reportes.listas.scan', $s->id) : null,
+                'register_url' => route('reportes.listas.signed', $s->id),
+            ])->all()),
+        ];
     }
 
     /**

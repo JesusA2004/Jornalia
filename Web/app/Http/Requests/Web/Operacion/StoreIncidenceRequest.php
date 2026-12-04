@@ -9,10 +9,12 @@ class StoreIncidenceRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        $single = $this->file('evidence');
-        if ($single instanceof UploadedFile) {
-            $this->files->set('evidence', [$single]);
-            $this->convertedFiles = null; // Recalcula allFiles() con el arreglo.
+        foreach (['evidence', 'st7'] as $key) {
+            $single = $this->file($key);
+            if ($single instanceof UploadedFile) {
+                $this->files->set($key, [$single]);
+                $this->convertedFiles = null; // Recalcula allFiles() con el arreglo.
+            }
         }
     }
 
@@ -35,9 +37,23 @@ class StoreIncidenceRequest extends FormRequest
             'reason' => ['nullable', 'string', 'max:2000'],
             'folio' => ['nullable', 'string', 'max:40'],
             'proposed_time' => ['nullable', 'date_format:H:i'],
+            'authorized_arrival' => ['nullable', 'date_format:H:i'],
+            'authorized_departure' => ['nullable', 'date_format:H:i'],
+            // Persona que autoriza (catálogo); el dominio valida permiso y alcance.
+            'authorizer_user_id' => ['required', 'integer', 'min:1'],
             'evidence' => ['nullable', 'array', 'max:5'],
             'evidence.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,heic,heif,pdf'],
+            'st7' => ['nullable', 'array', 'max:3'],
+            'st7.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,heic,heif,pdf'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['authorizer_user_id.required' => 'Selecciona a la persona que autoriza.'];
     }
 
     /**
@@ -51,8 +67,12 @@ class StoreIncidenceRequest extends FormRequest
             'starts_on' => 'fecha inicial',
             'ends_on' => 'fecha final',
             'minutes' => 'minutos',
-            'reason' => 'motivo',
-            'evidence' => 'evidencia',
+            'reason' => 'comentarios',
+            'evidence' => 'archivo',
+            'st7' => 'formato ST-7',
+            'authorized_arrival' => 'hora autorizada de llegada',
+            'authorized_departure' => 'hora autorizada de salida',
+            'authorizer_user_id' => 'persona que autoriza',
         ];
     }
 }

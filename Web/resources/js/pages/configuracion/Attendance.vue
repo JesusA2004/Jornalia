@@ -11,6 +11,7 @@ import {
     Plus,
     RotateCcw,
     Satellite,
+    Settings,
     ShieldCheck,
     Star,
     WifiOff,
@@ -239,8 +240,8 @@ const help = [
 <template>
     <PageHeader
         title="Configuración"
-        description="Reglas para registrar asistencia."
-        :icon="MapPinned"
+        description="Datos de la empresa y reglas del registro de asistencia."
+        :icon="Settings"
         :help="help"
         help-title="Políticas de asistencia"
     />

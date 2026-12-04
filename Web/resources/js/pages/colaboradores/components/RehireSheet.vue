@@ -36,7 +36,10 @@ const assignment = reactive<AssignmentModel>({
     work_center_id: null,
     branch_id: null,
     department_id: null,
+    subdepartment_id: null,
+    area_id: null,
     position_id: null,
+    employee_group_id: null,
     supervisor_employee_id: null,
     schedule_id: null,
     attendance_policy_id: null,
@@ -68,7 +71,10 @@ watch(open, (isOpen) => {
     assignment.work_center_id = str(props.last?.work_center_id);
     assignment.branch_id = str(props.last?.branch_id);
     assignment.department_id = str(props.last?.department_id);
+    assignment.subdepartment_id = str(props.last?.subdepartment_id);
+    assignment.area_id = str(props.last?.area_id);
     assignment.position_id = str(props.last?.position_id);
+    assignment.employee_group_id = str(props.last?.employee_group_id);
     assignment.supervisor_employee_id = str(props.last?.supervisor_employee_id);
     assignment.schedule_id = str(props.last?.schedule_id);
     assignment.attendance_policy_id = str(props.last?.attendance_policy_id);

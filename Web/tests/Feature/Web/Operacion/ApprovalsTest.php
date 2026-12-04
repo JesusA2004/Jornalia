@@ -105,14 +105,15 @@ it('rechaza una rectificación con comentario y conserva el marcaje original', f
 
 it('registra y aprueba una incidencia con evidencia obligatoria', function () {
     $type = IncidenceType::query()->where('code', 'INCAPACIDAD_EG')->firstOrFail();
+    $reviewer = $this->userIn($this->org, 'Recursos Humanos', allBranches: true);
 
     $this->actingAs($this->hr)->post('/incidencias', [
-        'employee_id' => $this->employee->id, 'incidence_type_id' => $type->id,
+        'employee_id' => $this->employee->id, 'incidence_type_id' => $type->id, 'authorizer_user_id' => $reviewer->id,
         'starts_on' => '2026-11-19', 'ends_on' => '2026-11-20', 'reason' => 'Incapacidad IMSS', 'folio' => 'LT123456',
     ])->assertSessionHasErrors('evidence');
 
     $this->actingAs($this->hr)->post('/incidencias', [
-        'employee_id' => $this->employee->id, 'incidence_type_id' => $type->id,
+        'employee_id' => $this->employee->id, 'incidence_type_id' => $type->id, 'authorizer_user_id' => $reviewer->id,
         'starts_on' => '2026-11-19', 'ends_on' => '2026-11-20', 'reason' => 'Incapacidad IMSS', 'folio' => 'LT123456',
         'evidence' => UploadedFile::fake()->image('incapacidad.jpg'),
     ])->assertRedirect();
@@ -123,7 +124,6 @@ it('registra y aprueba una incidencia con evidencia obligatoria', function () {
     $this->actingAs($this->hr)->get('/incidencias')->assertOk();
     // Nadie autoriza su propia captura; jefe inmediato y RH (dos niveles) la autorizan.
     $this->actingAs($this->hr)->post("/incidencias/{$incidence->id}/decision", ['decision' => 'approve'])->assertForbidden();
-    $reviewer = $this->userIn($this->org, 'Recursos Humanos', allBranches: true);
     $this->actingAs($reviewer)->post("/incidencias/{$incidence->id}/decision", ['decision' => 'approve'])->assertSessionHasNoErrors();
     expect($incidence->refresh()->current_level)->toBe(2);
     // Quien ya resolvió un nivel no resuelve el siguiente (separación de funciones).

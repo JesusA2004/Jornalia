@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Domain\Integrations\People\CsvPeopleSource;
 use App\Domain\Integrations\People\HttpPeopleSource;
+use App\Domain\Integrations\People\HttpPeopleStructureSource;
+use App\Domain\Integrations\People\PeopleLoader;
 use App\Domain\Integrations\People\PeopleSynchronizer;
 use App\Domain\Workforce\EmployeeImportValidator;
 use App\Domain\Workforce\ValidatedImportSource;
@@ -16,23 +18,32 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Importación de personal desde CSV y sincronización con People.
+ * «Cargar desde People»: carga inicial y altas y bajas con vista previa
+ * (PeopleLoader). El archivo CSV exportado de People queda como alternativa.
  */
 class EmployeeImportController extends AdminController
 {
     public function __construct(private readonly PeopleSynchronizer $synchronizer) {}
 
-    public function create(Request $request, HttpPeopleSource $people): Response
+    public function create(Request $request, HttpPeopleSource $people, HttpPeopleStructureSource $structure, PeopleLoader $loader): Response
     {
         $this->authorize('import', Employee::class);
 
-        $runs = IntegrationRun::query()->with('startedBy:id,name')->orderByDesc('started_at')->limit(15)->get();
+        $runs = IntegrationRun::query()->with('startedBy:id,name')
+            ->whereIn('source', [PeopleLoader::RUN_SOURCE, 'csv', $people->name()])
+            ->orderByDesc('started_at')->orderByDesc('id')->limit(15)->get();
         $selected = $request->integer('run') ? IntegrationRun::query()->find($request->integer('run')) : $runs->first();
+        $lastLoad = $runs->firstWhere('source', PeopleLoader::RUN_SOURCE);
 
         return Inertia::render('colaboradores/Import', [
             'runs' => $runs->map(fn (IntegrationRun $r) => $this->runData($r, false))->values(),
             'run' => $selected ? $this->runData($selected, true) : null,
-            'people' => ['available' => $people->isAvailable()],
+            'people' => [
+                'available' => $loader->isConfigured($structure, $people),
+                // Confirmar sólo después de una vista previa vigente (la última corrida de carga).
+                'can_confirm' => $lastLoad !== null && $lastLoad->status === 'simulated',
+                'preview_id' => $lastLoad?->status === 'simulated' ? $lastLoad->id : null,
+            ],
             'columns' => collect(CsvPeopleSource::ALIASES)->map(fn ($aliases, $key) => [
                 'key' => $key,
                 'header' => $aliases[0],
@@ -67,6 +78,49 @@ class EmployeeImportController extends AdminController
         $this->toastFor($run);
 
         return to_route('colaboradores.import', ['run' => $run->id]);
+    }
+
+    /**
+     * Vista previa de la carga desde People: nada se guarda salvo la corrida simulada.
+     */
+    public function peoplePreview(Request $request, PeopleLoader $loader, HttpPeopleStructureSource $structure, HttpPeopleSource $people): RedirectResponse
+    {
+        $this->authorize('import', Employee::class);
+        $run = $loader->preview($this->actor($request), $structure, $people);
+        $this->toastForLoad($run);
+
+        return to_route('colaboradores.import', ['run' => $run->id]);
+    }
+
+    /**
+     * Confirma la carga desde People (altas, actualizaciones y bajas).
+     */
+    public function peopleApply(Request $request, PeopleLoader $loader, HttpPeopleStructureSource $structure, HttpPeopleSource $people): RedirectResponse
+    {
+        $this->authorize('import', Employee::class);
+        $last = IntegrationRun::query()->where('source', PeopleLoader::RUN_SOURCE)->latest('started_at')->latest('id')->first();
+        if ($last === null || $last->status !== 'simulated') {
+            $this->toast('Primero genera la vista previa y revisa los errores.', 'warning');
+
+            return to_route('colaboradores.import');
+        }
+
+        $run = $loader->apply($this->actor($request), $structure, $people);
+        $this->toastForLoad($run);
+
+        return to_route('colaboradores.import', ['run' => $run->id]);
+    }
+
+    private function toastForLoad(IntegrationRun $run): void
+    {
+        $s = $run->stats ?? [];
+        $summary = sprintf('%d altas, %d actualizados, %d bajas', $s['created'] ?? 0, $s['updated'] ?? 0, $s['terminated'] ?? 0);
+        match ($run->status) {
+            'failed' => $this->toast('No se pudo leer People: '.($run->conflicts[0]['message'] ?? 'error desconocido'), 'error'),
+            'simulated' => $this->toast("Vista previa: {$summary}; ".($s['conflicts'] ?? 0).' con error.', 'info'),
+            'partial' => $this->toast("Carga aplicada con errores: {$summary}; ".($s['conflicts'] ?? 0).' por revisar.', 'warning'),
+            default => $this->toast("Carga aplicada: {$summary}."),
+        };
     }
 
     public function sync(Request $request, HttpPeopleSource $people): RedirectResponse

@@ -137,7 +137,7 @@ final class AttendanceDays
             ->with(['assignments' => fn ($q) => $q->orderByDesc('effective_from')])
             ->orderByDesc('starts_on')->get()->groupBy('employee_id');
 
-        $incidences = Incidence::query()->with('type')->whereIn('employee_id', $ids)
+        $incidences = Incidence::query()->with('type')->withCount('attachments')->whereIn('employee_id', $ids)
             ->where('status', ApprovalStatus::Approved)
             ->whereDate('starts_on', '<=', $toDate)->whereDate('ends_on', '>=', $fromDate)
             ->get()->groupBy('employee_id');
@@ -243,7 +243,7 @@ final class AttendanceDays
         $incidenceItems = [];
         foreach ($ctx['incidences']->get($employee->id, collect()) as $inc) {
             if ($inc->starts_on->toDateString() <= $date && $inc->ends_on->toDateString() >= $date) {
-                $incidenceItems[] = ['code' => (string) $inc->type?->code, 'name' => (string) ($inc->type->name ?? 'Incidencia'), 'minutes' => $inc->minutes, 'affects_payroll' => (bool) $inc->type?->affects_payroll, 'id' => $inc->id];
+                $incidenceItems[] = ['code' => (string) $inc->type?->code, 'name' => (string) ($inc->type->name ?? 'Incidencia'), 'minutes' => $inc->minutes, 'affects_payroll' => (bool) $inc->type?->affects_payroll, 'id' => $inc->id, 'evidence' => (int) ($inc->attachments_count ?? 0)];
             }
         }
         $onVacation = false;
@@ -253,6 +253,7 @@ final class AttendanceDays
             }
         }
         $incidenceLabels = array_map(fn ($i) => $i['name'], $incidenceItems);
+        $evidenceFiles = array_sum(array_column($incidenceItems, 'evidence'));
         if ($onVacation) {
             array_unshift($incidenceLabels, 'Vacaciones');
         }
@@ -354,9 +355,13 @@ final class AttendanceDays
             'late_minutes' => $late,
             'early_leave_minutes' => $early,
             'incidence' => implode(', ', $incidenceLabels),
+            'evidence' => $incidenceItems === [] ? '' : ($evidenceFiles > 0 ? $evidenceFiles.' archivo(s)' : 'Sin evidencia'),
             'omission' => implode(', ', $omissions),
             'status' => $status->value,
             'status_label' => $status->label(),
+            // Resultado del día con permisos por hora («Retardo justificado», etc.).
+            'justification' => $summary->justification ?? null,
+            'result_label' => $summary->resultLabel(),
             'punch_origin' => implode(', ', array_values(array_unique($origins))),
             'rectification' => implode('; ', $rectLabels),
             'observations' => implode('; ', $observations),
