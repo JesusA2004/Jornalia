@@ -11,7 +11,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="light dark">
     <title>@yield('title') · Mr. Clock</title>
-    <link rel="icon" href="/favicon.ico?v=mrclock" sizes="any">
+    <link rel="icon" href="/favicon.ico?v=mrclock2" sizes="any">
     <style>
         :root { --bg:#f4f3ef; --fg:#14201d; --muted:#5b6b66; --panel:#15332e; --gold:#8a6a35; --soft:#e4eeeb; --soft-fg:#18433d; --btn:#225c54; --btn-fg:#fff; --border:#d0cdc3; }
         @media (prefers-color-scheme: dark) {
