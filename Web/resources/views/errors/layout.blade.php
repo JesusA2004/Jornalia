@@ -10,7 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="light dark">
-    <title>@yield('title') · MR LANA Asistencias</title>
+    <title>@yield('title') · Mr. Clock</title>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <style>
         :root { --bg:#f4f3ef; --fg:#14201d; --muted:#5b6b66; --panel:#15332e; --gold:#8a6a35; --soft:#e4eeeb; --soft-fg:#18433d; --btn:#225c54; --btn-fg:#fff; --border:#d0cdc3; }
@@ -19,7 +19,7 @@
         }
         * { box-sizing: border-box; }
         html, body { margin: 0; min-height: 100%; }
-        body { display: flex; flex-direction: column; min-height: 100vh; background: var(--bg); color: var(--fg); font-family: Montserrat, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+        body { display: flex; flex-direction: column; min-height: 100vh; background: var(--bg); color: var(--fg); font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
         header { display: flex; align-items: center; height: 64px; padding: 0 16px; background: var(--panel); }
         header img { height: 28px; width: auto; }
         main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px 16px; }
@@ -57,6 +57,6 @@
             </div>
         </section>
     </main>
-    <footer>© {{ date('Y') }} MR LANA Asistencias</footer>
+    <footer>© {{ date('Y') }} Mr. Clock</footer>
 </body>
 </html>

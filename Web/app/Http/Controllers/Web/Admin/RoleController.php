@@ -25,7 +25,7 @@ class RoleController extends AdminController
     use GuardsAdministrators;
 
     /** Roles que el sistema usa por nombre: no se renombran ni eliminan. */
-    private const PROTECTED = [PermissionCatalog::ROLE_PLATFORM_ADMIN, PermissionCatalog::ROLE_HR_ADMIN, PermissionCatalog::ROLE_AUTHORITY, PermissionCatalog::ROLE_EMPLOYEE];
+    private const PROTECTED = [PermissionCatalog::ROLE_GENERAL_ADMIN, PermissionCatalog::ROLE_PLATFORM_ADMIN, PermissionCatalog::ROLE_HR_ADMIN, PermissionCatalog::ROLE_AUTHORITY, PermissionCatalog::ROLE_EMPLOYEE];
 
     public function __construct(private readonly AuditLogger $audit) {}
 
@@ -161,12 +161,12 @@ class RoleController extends AdminController
         $data['name'] = trim($data['name']);
         $data['permissions'] = array_values(array_unique($data['permissions']));
 
-        // Separación de funciones dentro del propio rol.
-        $conflicts = PermissionCatalog::segregationConflicts($data['permissions']);
+        $name = $role !== null ? $role->name : $data['name'];
+        // Separación de funciones dentro del propio rol (salvo «Administrador general»).
+        $conflicts = PermissionCatalog::segregationConflicts($data['permissions'], [$name]);
         if ($conflicts !== []) {
             throw ValidationException::withMessages(['permissions' => 'Separación de funciones: un rol que administra usuarios no puede autorizar, validar ni rectificar asistencia ('.implode(', ', array_slice($conflicts, 0, 4)).').']);
         }
-        $name = $role !== null ? $role->name : $data['name'];
         if ($name === PermissionCatalog::ROLE_PLATFORM_ADMIN && array_intersect($data['permissions'], PermissionCatalog::OPERATIONAL) !== []) {
             throw ValidationException::withMessages(['permissions' => 'El administrador de plataforma no autoriza ni rectifica asistencia.']);
         }
@@ -193,7 +193,9 @@ class RoleController extends AdminController
                 ->join('roles as r', fn ($j) => $j->on('r.id', '=', 'mr.role_id')->whereNull('r.deleted_at'))
                 ->where('mr.organization_id', $org)->where('mr.model_id', $userId)
                 ->pluck('p.name')->unique()->all();
-            if (PermissionCatalog::segregationConflicts($permissions) !== []) {
+            $roleNames = DB::table('model_has_roles as mr')->join('roles as r', 'r.id', '=', 'mr.role_id')
+                ->whereNull('r.deleted_at')->where('mr.organization_id', $org)->where('mr.model_id', $userId)->pluck('r.name')->all();
+            if (PermissionCatalog::segregationConflicts($permissions, $roleNames) !== []) {
                 throw ValidationException::withMessages(['permissions' => 'Algún usuario con este rol quedaría administrando usuarios y autorizando asistencia a la vez. Ajusta sus roles primero.']);
             }
         }

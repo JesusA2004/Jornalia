@@ -55,8 +55,8 @@ final class InstallCommand extends Command
             $user->organizations()->attach($organization->id, ['status' => 'active', 'access_all_branches' => true]);
 
             app(PermissionRegistrar::class)->setPermissionsTeamId($organization->id);
-            // Sistemas: administra la plataforma; la operación de RH se asigna a otro usuario.
-            $user->assignRole(PermissionCatalog::ROLE_PLATFORM_ADMIN);
+            // Primer usuario: «Administrador general» con todos los permisos (decisión del dueño).
+            $user->assignRole(PermissionCatalog::ROLE_GENERAL_ADMIN);
         });
 
         $this->info("Organización «{$orgName}» y administrador {$email} creados.");

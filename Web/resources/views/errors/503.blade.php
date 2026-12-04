@@ -1,5 +1,5 @@
 {{--
-    Pantalla de mantenimiento (503) de MR LANA Asistencias. Se muestra con
+    Pantalla de mantenimiento (503) de Mr. Clock. Se muestra con
     `php artisan down` en la web. Es autocontenida: sin Vite, sin fuentes externas
     ni JavaScript de la app, para que funcione aunque el build esté a medio
     desplegar. Recomendado: `php artisan down --render="errors::503" --retry=60`
@@ -15,7 +15,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#0D3E43">
     <meta http-equiv="refresh" content="60">
-    <title>En mantenimiento · MR LANA Asistencias</title>
+    <title>En mantenimiento · Mr. Clock</title>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <style>
         :root {
@@ -174,7 +174,7 @@
             <svg class="engrane chico" viewBox="0 0 24 24"><path fill="#AF8B51" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
         </div>
 
-        <span class="etiqueta">MR LANA Asistencias</span>
+        <span class="etiqueta">Mr. Clock</span>
         <h1>Estamos mejorando el sistema</h1>
         <p>Estamos aplicando una actualización para que todo funcione mejor. Vuelve en unos minutos; tus registros de asistencia están seguros.</p>
         <div class="barra" aria-hidden="true"><span></span></div>

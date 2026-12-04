@@ -76,7 +76,7 @@ final class EmployeeAccountService
                 $resulting = $user->getAllPermissions()->pluck('name')
                     ->merge(Role::query()->where('organization_id', $organization->id)->where('name', $role)->firstOrFail()->permissions->pluck('name'))
                     ->unique()->all();
-                if (PermissionCatalog::segregationConflicts($resulting) !== []) {
+                if (PermissionCatalog::segregationConflicts($resulting, [...$user->getRoleNames()->all(), $role]) !== []) {
                     throw ValidationException::withMessages(['role' => 'Ese rol combinaría administración de usuarios con permisos operativos (separación de funciones).']);
                 }
                 if (! $user->hasRole($role)) {

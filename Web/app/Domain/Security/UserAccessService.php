@@ -210,7 +210,7 @@ final class UserAccessService
                 if (in_array(PermissionCatalog::ROLE_AUTHORITY, $roles, true) && ($grant === null || ($grant['expires_on'] ?? null) === null || (string) $grant['expires_on'] < $today)) {
                     $flags[] = 'authority_expired';
                 }
-                if (PermissionCatalog::segregationConflicts($permissions) !== []) {
+                if (PermissionCatalog::segregationConflicts($permissions, $roles) !== []) {
                     $flags[] = 'segregation';
                 }
                 if ($this->twoFactor->enforced() && PermissionCatalog::requiresTwoFactor($permissions) && ! $this->twoFactor->isConfigured($user)) {

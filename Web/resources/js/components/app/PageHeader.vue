@@ -72,7 +72,7 @@ withDefaults(
         </nav>
 
         <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+            class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
             <div class="flex min-w-0 items-start gap-4">
                 <div
@@ -81,7 +81,7 @@ withDefaults(
                 >
                     <component :is="icon" class="icon-lg" aria-hidden="true" />
                 </div>
-                <div class="min-w-0 space-y-1">
+                <div class="min-w-0 space-y-0.5">
                     <p
                         v-if="eyebrow"
                         class="text-[0.6875rem] font-semibold tracking-[0.18em] text-gold-strong uppercase"
@@ -90,7 +90,7 @@ withDefaults(
                     </p>
                     <div class="flex items-center gap-2.5">
                         <h1
-                            class="font-display text-[1.5rem] leading-tight font-semibold text-balance text-foreground md:text-[1.75rem]"
+                            class="font-display text-[1.5rem] leading-tight font-bold tracking-tight text-balance text-brand-strong md:text-[1.75rem]"
                         >
                             {{ title }}
                         </h1>

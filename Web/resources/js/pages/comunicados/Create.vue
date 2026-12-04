@@ -382,7 +382,7 @@ function submit(): void {
                                 Pantalla de bloqueo
                             </p>
                             <p class="mt-1 text-sm font-semibold">
-                                MR LANA Asistencias
+                                Mr. Clock
                             </p>
                             <p class="text-sm">Tienes un comunicado nuevo.</p>
                         </div>

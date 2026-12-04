@@ -143,7 +143,7 @@ function goBack(): void {
         </main>
 
         <footer class="px-4 pb-6 text-center text-xs text-subtle-foreground">
-            © {{ year }} {{ BRAND.name }} {{ BRAND.product }}
+            © {{ year }} {{ BRAND.name }} · {{ BRAND.product }}
         </footer>
     </div>
 </template>

@@ -170,7 +170,7 @@ final class RoleStructure
                 ->get();
             foreach ($users as $user) {
                 $user->unsetRelation('roles')->unsetRelation('permissions');
-                $conflicts = PermissionCatalog::segregationConflicts($user->getAllPermissions()->pluck('name')->all());
+                $conflicts = PermissionCatalog::segregationConflicts($user->getAllPermissions()->pluck('name')->all(), $user->getRoleNames()->all());
                 if ($conflicts !== []) {
                     $result[] = ['user_id' => $user->id, 'conflicts' => $conflicts];
                 }

@@ -7,7 +7,7 @@ namespace App\Domain\Notifications;
  */
 final readonly class PushMessage
 {
-    public const TITLE = 'MR LANA Asistencias';
+    public const TITLE = 'Mr. Clock';
 
     /**
      * @param  array<string, string>  $data

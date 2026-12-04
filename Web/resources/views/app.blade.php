@@ -6,7 +6,7 @@
         <meta name="color-scheme" content="light dark">
         <meta name="theme-color" content="#15332E" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#0B1311" media="(prefers-color-scheme: dark)">
-        <meta name="application-name" content="{{ config('app.name', 'MR LANA Asistencias') }}">
+        <meta name="application-name" content="{{ config('app.name', 'Mr. Clock') }}">
         <meta name="robots" content="noindex, nofollow">
 
         {{-- Aplica el tema oscuro antes del primer pintado para evitar parpadeo --}}
@@ -43,7 +43,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'MR LANA Asistencias') }}</title>
+            <title>{{ config('app.name', 'Mr. Clock') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

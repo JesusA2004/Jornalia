@@ -6,7 +6,6 @@ import NotificationBell from '@/components/layout/NotificationBell.vue';
 import OrganizationSwitcher from '@/components/layout/OrganizationSwitcher.vue';
 import ThemeToggle from '@/components/layout/ThemeToggle.vue';
 import { Button } from '@/components/ui/button';
-import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useCommandMenu } from '@/composables/useCommandMenu';
@@ -30,10 +29,6 @@ const crumbs = computed(() =>
         ? props.breadcrumbs
         : fallbackBreadcrumbs.value,
 );
-
-const isMac =
-    typeof navigator !== 'undefined' &&
-    /Mac|iPhone|iPad/.test(navigator.userAgent);
 </script>
 
 <template>
@@ -60,10 +55,6 @@ const isMac =
             >
                 <Search class="icon-sm" aria-hidden="true" />
                 <span class="flex-1 text-left">Buscar…</span>
-                <KbdGroup>
-                    <Kbd>{{ isMac ? '⌘' : 'Ctrl' }}</Kbd>
-                    <Kbd>K</Kbd>
-                </KbdGroup>
             </button>
             <Button
                 variant="ghost"

@@ -27,12 +27,12 @@
 
 @theme inline {
     --font-sans:
-        'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+        'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
         sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
-    /* Títulos y cifras: Montserrat (secundaria oficial), más sobria en interfaz. */
+    /* Títulos y cifras: Inter, igual que el diseño aprobado de Mr. Clock. */
     --font-display:
-        'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+        'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
         sans-serif;
     --font-mono:
         ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Segoe UI Mono', Menlo,
@@ -513,7 +513,7 @@
             'liga' 1;
     }
 
-    /* Títulos: Montserrat seminegrita, interlineado ajustado. */
+    /* Títulos: Inter seminegrita, interlineado ajustado. */
     h1,
     h2,
     [data-display] {

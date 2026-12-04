@@ -129,8 +129,37 @@ const label = computed(() => {
         return formatDate(from, 'date');
     }
 
+    if (from && to) {
+        return compactRange(from, to);
+    }
+
     return `${from ? formatDate(from, 'date') : '…'} – ${to ? formatDate(to, 'date') : '…'}`;
 });
+
+/** «23 – 29 nov 2026», «30 nov – 6 dic 2026» o «28 dic 2026 – 3 ene 2027». */
+function compactRange(from: string, to: string): string {
+    const [fy, fm, fd] = from.slice(0, 10).split('-').map(Number);
+    const [ty, tm, td] = to.slice(0, 10).split('-').map(Number);
+
+    if (!fy || !ty) {
+        return `${formatDate(from, 'date')} – ${formatDate(to, 'date')}`;
+    }
+
+    const month = (y: number, m: number) =>
+        new Intl.DateTimeFormat(LOCALE, { month: 'short', timeZone: 'UTC' })
+            .format(new Date(Date.UTC(y, m - 1, 1)))
+            .replace('.', '');
+
+    if (fy === ty && fm === tm) {
+        return `${fd} – ${td} ${month(ty, tm)} ${ty}`;
+    }
+
+    if (fy === ty) {
+        return `${fd} ${month(fy, fm)} – ${td} ${month(ty, tm)} ${ty}`;
+    }
+
+    return `${fd} ${month(fy, fm)} ${fy} – ${td} ${month(ty, tm)} ${ty}`;
+}
 
 const presetList: Preset[] = [
     {

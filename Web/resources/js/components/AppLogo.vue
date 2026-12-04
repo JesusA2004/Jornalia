@@ -4,16 +4,16 @@ import { BRAND } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 
 /**
- * Logotipo oficial MR LANA (archivo vectorial del manual, sin modificar)
- * con el descriptor de producto "Asistencias" opcional a la derecha.
+ * Logotipos oficiales Mr. Lana + mr.clock (archivos de marca sin modificar),
+ * separados por una línea fina, como en el diseño aprobado por RH.
  */
 const props = withDefaults(
     defineProps<{
-        /** Altura del logotipo. */
+        /** Altura de los logotipos. */
         size?: 'sm' | 'md' | 'lg' | 'xl';
-        /** Muestra el descriptor "Asistencias". */
+        /** Muestra el logotipo del sistema (mr.clock). */
         withProduct?: boolean;
-        /** Descriptor en claro (fondos oscuros). */
+        /** Separador claro (fondos oscuros). */
         inverted?: boolean;
         class?: HTMLAttributes['class'];
     }>(),
@@ -21,10 +21,17 @@ const props = withDefaults(
 );
 
 const HEIGHTS = {
-    sm: 'h-7',
+    sm: 'h-[30px]',
     md: 'h-9',
     lg: 'h-12',
     xl: 'h-16',
+} as const;
+
+const CLOCK_HEIGHTS = {
+    sm: 'h-[25px]',
+    md: 'h-[30px]',
+    lg: 'h-10',
+    xl: 'h-[54px]',
 } as const;
 </script>
 
@@ -32,21 +39,31 @@ const HEIGHTS = {
     <span :class="cn('flex min-w-0 items-center gap-3', props.class)">
         <img
             :src="BRAND.logoUrl"
-            :alt="BRAND.name"
+            alt="Mr. Lana"
             :class="cn('w-auto shrink-0 select-none', HEIGHTS[size])"
             draggable="false"
         />
-        <span
-            v-if="withProduct"
-            :class="
-                cn(
-                    'text-[0.6875rem] leading-none font-semibold tracking-[0.22em] uppercase',
-                    inverted
-                        ? 'text-[var(--sidebar-gold)]'
-                        : 'text-gold-strong',
-                )
-            "
-            >{{ BRAND.product }}</span
-        >
+        <template v-if="withProduct">
+            <span
+                aria-hidden="true"
+                :class="
+                    cn(
+                        'h-7 w-px shrink-0',
+                        inverted ? 'bg-white/15' : 'bg-border',
+                    )
+                "
+            />
+            <img
+                :src="BRAND.clockLogoUrl"
+                :alt="BRAND.product"
+                :class="
+                    cn(
+                        'mt-1 w-auto shrink-0 select-none',
+                        CLOCK_HEIGHTS[size],
+                    )
+                "
+                draggable="false"
+            />
+        </template>
     </span>
 </template>

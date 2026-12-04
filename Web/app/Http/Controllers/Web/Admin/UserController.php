@@ -462,7 +462,7 @@ class UserController extends AdminController
 
         $permissions = Role::query()->where('organization_id', $org)->whereIn('name', $roles)->with('permissions:id,name')->get()
             ->flatMap(fn (Role $r) => $r->permissions->pluck('name'))->unique()->values()->all();
-        $conflicts = PermissionCatalog::segregationConflicts($permissions);
+        $conflicts = PermissionCatalog::segregationConflicts($permissions, $roles);
         if ($conflicts !== []) {
             throw ValidationException::withMessages(['roles' => 'Separación de funciones: quien administra usuarios no puede autorizar, validar ni rectificar asistencia ('.implode(', ', array_slice($conflicts, 0, 4)).').']);
         }

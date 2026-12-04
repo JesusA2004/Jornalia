@@ -12,9 +12,9 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
             fonts: [
-                // Tipografía secundaria oficial del manual MR LANA (OFL):
-                // Montserrat para interfaz, títulos y cifras.
-                bunny('Montserrat', {
+                // Interfaz Mr. Clock (diseño aprobado por RH): Inter (OFL)
+                // para texto, títulos y cifras tabulares.
+                bunny('Inter', {
                     weights: [400, 500, 600, 700],
                     subsets: ['latin', 'latin-ext'],
                     display: 'swap',
