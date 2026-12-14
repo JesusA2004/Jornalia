@@ -19,6 +19,27 @@
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
       "env": { "APP_VARIANT": "production" }
+    },
+
+    "pruebas": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "APP_VARIANT": "preview",
+        "ANDROID_PACKAGE": "mx.mrclock.asistencias.pruebas",
+        "EXPO_PUBLIC_API_URL": "https://REEMPLAZA-servidor-de-pruebas.com/api/v1"
+      }
+    },
+
+    "oficial": {
+      "autoIncrement": true,
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "APP_VARIANT": "production",
+        "ANDROID_PACKAGE": "mx.mrclock.asistencias",
+        "EXPO_PUBLIC_API_URL": "https://REEMPLAZA-servidor-oficial.com/api/v1"
+      }
     }
   },
   "submit": {
