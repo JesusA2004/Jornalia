@@ -56,7 +56,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     versionCode: 1,
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
-      backgroundColor: '#0A0A0A',
+      backgroundColor: '#FFFFFF',
       foregroundImage: './assets/brand/adaptive-foreground.png',
       backgroundImage: './assets/brand/adaptive-background.png',
       monochromeImage: './assets/brand/adaptive-monochrome.png',
