@@ -1,0 +1,37 @@
+# Despliegue del microservicio facial en el VPS.
+#
+# SEGURIDAD: se publica SÓLO en la interfaz loopback del host (127.0.0.1).
+# Nunca lo expongas en 0.0.0.0 ni lo pongas detrás de Nginx con acceso público:
+# es un servicio interno que sólo consume Laravel.
+#
+# Uso:
+#   1) En services/face/.env define FACE_SERVICE_TOKEN (mismo valor que en Web/.env).
+#   2) docker compose up -d --build
+#   3) En Web/.env:  FACE_SERVICE_URL=http://127.0.0.1:8090
+#                    FACE_SERVICE_TOKEN=<el mismo token>
+#   4) php artisan config:clear  (o config:cache en producción)
+services:
+  face:
+    build: .
+    image: mrclock/face:1.0.0
+    container_name: mrclock-face
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"   # host loopback → contenedor
+    env_file:
+      - .env                     # FACE_SERVICE_TOKEN y umbrales opcionales
+    environment:
+      FACE_SERVICE_TOKEN: ${FACE_SERVICE_TOKEN:?define FACE_SERVICE_TOKEN en services/face/.env}
+    # Límites orientativos para un VPS de 4 vCPU / 16 GB (mide y ajusta).
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4g
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

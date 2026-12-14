@@ -1,0 +1,18 @@
+# No copiar a la imagen: entornos, cachés, pruebas, herramientas y secretos.
+.venv
+.venv-export
+.cache
+.pytest_cache
+__pycache__
+**/__pycache__
+*.pyc
+.env
+.env.example
+tests
+tools
+requirements-dev.txt
+requirements-export.txt
+Dockerfile
+docker-compose.yml
+.dockerignore
+*.md
