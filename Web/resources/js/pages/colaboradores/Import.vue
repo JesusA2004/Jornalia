@@ -222,20 +222,20 @@ const help: HelpStep[] = [
 
         <div class="grid h-fit gap-6">
             <SectionCard
-                title="Archivo de People (CSV)"
+                title="Importar colaboradores (Excel o CSV)"
                 :icon="FileSpreadsheet"
                 divided
             >
                 <form class="grid gap-4" novalidate @submit.prevent="upload">
                     <FileDropzone
                         v-model="files"
-                        accept=".csv,text/csv,text/plain"
+                        accept=".xlsx,.csv,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                         :multiple="false"
                         :max-files="1"
                         :max-size-mb="5"
                         :invalid="Boolean(errors.file)"
-                        title="Arrastra el CSV aquí"
-                        description="UTF-8 · máx. 5 MB"
+                        title="Arrastra tu Excel o CSV aquí"
+                        description="Excel (.xlsx) o CSV · máx. 5 MB"
                     />
                     <p
                         v-if="errors.file"
@@ -269,13 +269,13 @@ const help: HelpStep[] = [
                             download
                         >
                             <Download aria-hidden="true" />
-                            Plantilla CSV
+                            Descargar plantilla Excel
                         </a>
                     </Button>
                 </form>
             </SectionCard>
 
-            <SectionCard title="Columnas del CSV" padding="sm" variant="muted">
+            <SectionCard title="Columnas de la plantilla" padding="sm" variant="muted">
                 <div class="flex flex-wrap gap-1.5">
                     <Badge
                         v-for="c in columns"
@@ -286,6 +286,10 @@ const help: HelpStep[] = [
                         {{ c.header }}
                     </Badge>
                 </div>
+                <p class="mt-3 text-xs text-muted-foreground">
+                    Las resaltadas son obligatorias. Sucursal, puesto y horario
+                    deben existir antes (se buscan por su clave).
+                </p>
             </SectionCard>
         </div>
     </div>

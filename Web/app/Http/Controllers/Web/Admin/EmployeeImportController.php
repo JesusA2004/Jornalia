@@ -7,6 +7,7 @@ use App\Domain\Integrations\People\HttpPeopleSource;
 use App\Domain\Integrations\People\HttpPeopleStructureSource;
 use App\Domain\Integrations\People\PeopleLoader;
 use App\Domain\Integrations\People\PeopleSynchronizer;
+use App\Domain\Integrations\People\XlsxPeopleSource;
 use App\Domain\Workforce\EmployeeImportValidator;
 use App\Domain\Workforce\ValidatedImportSource;
 use App\Models\Employee;
@@ -15,7 +16,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * «Cargar desde People»: carga inicial y altas y bajas con vista previa
@@ -52,27 +55,39 @@ class EmployeeImportController extends AdminController
         ]);
     }
 
-    public function template(Request $request): StreamedResponse
+    public function template(Request $request): BinaryFileResponse
     {
         $this->authorize('import', Employee::class);
         $headers = array_map(fn ($a) => $a[0], CsvPeopleSource::ALIASES);
 
-        return response()->streamDownload(function () use ($headers) {
-            echo "\xEF\xBB\xBF".implode(',', $headers)."\n";
-        }, 'plantilla_colaboradores.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $path = tempnam(sys_get_temp_dir(), 'plantilla_colaboradores_').'.xlsx';
+        $writer = new Writer();
+        $writer->openToFile($path);
+        $writer->addRow(Row::fromValues($headers));
+        $writer->close();
+
+        return response()
+            ->download($path, 'plantilla_colaboradores.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])
+            ->deleteFileAfterSend(true);
     }
 
     public function store(Request $request, EmployeeImportValidator $validator): RedirectResponse
     {
         $this->authorize('import', Employee::class);
         $request->validate([
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
+            'file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
             'dry_run' => ['sometimes', 'boolean'],
-        ], ['file.mimes' => 'El archivo debe ser CSV.'], ['file' => 'archivo']);
+        ], ['file.mimes' => 'El archivo debe ser Excel (.xlsx) o CSV.'], ['file' => 'archivo']);
 
         // Validación por fila (fecha de nacimiento, sucursal, puesto y horario): las filas
         // con errores no se importan y se reportan en la corrida.
-        $source = new ValidatedImportSource(new CsvPeopleSource($request->file('file')->getRealPath()), $validator);
+        $file = $request->file('file');
+        $inner = strtolower($file->getClientOriginalExtension()) === 'xlsx'
+            ? new XlsxPeopleSource($file->getRealPath())
+            : new CsvPeopleSource($file->getRealPath());
+        $source = new ValidatedImportSource($inner, $validator);
         $run = $this->synchronizer->run($this->actor($request), $source, $request->boolean('dry_run'));
         $this->mergeRejected($run, $source->rejected());
         $this->toastFor($run);
