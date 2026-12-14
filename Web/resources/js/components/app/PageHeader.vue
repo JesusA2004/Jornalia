@@ -90,7 +90,7 @@ withDefaults(
                     </p>
                     <div class="flex items-center gap-2.5">
                         <h1
-                            class="font-display text-[1.5rem] leading-tight font-bold tracking-tight text-balance text-brand-strong md:text-[1.75rem]"
+                            class="font-display text-[1.5rem] leading-tight font-bold tracking-tight text-balance text-foreground md:text-[1.75rem]"
                         >
                             {{ title }}
                         </h1>

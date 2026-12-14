@@ -12,6 +12,8 @@
         "test:e2e": "playwright test"
     },
     "dependencies": {
+        "@fontsource-variable/geist": "^5.3.1",
+        "@fontsource-variable/geist-mono": "^5.3.1",
         "@inertiajs/vite": "^3.0.0",
         "@inertiajs/vue3": "^3.0.0",
         "@internationalized/date": "^3.12.4",

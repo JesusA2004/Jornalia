@@ -2,6 +2,10 @@
 
 @import 'tw-animate-css';
 
+/* Tipografía Geist (self-host, sin red en runtime). Identidad Mr. Clock. */
+@import '@fontsource-variable/geist/index.css';
+@import '@fontsource-variable/geist-mono/index.css';
+
 @source '../../storage/framework/views/*.php';
 
 @custom-variant dark (&:is(.dark *));
@@ -27,16 +31,17 @@
 
 @theme inline {
     --font-sans:
-        'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
-        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
-    /* Títulos y cifras: Inter, igual que el diseño aprobado de Mr. Clock. */
+        'Geist Variable', Geist, ui-sans-serif, system-ui, -apple-system,
+        'Segoe UI', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Una sola familia: Geist en títulos y contenido (identidad propia). */
     --font-display:
-        'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
-        sans-serif;
+        'Geist Variable', Geist, ui-sans-serif, system-ui, -apple-system,
+        'Segoe UI', sans-serif;
+    /* Mono para horas, folios e importes (columnas tabulares tipo Attio). */
     --font-mono:
-        ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Segoe UI Mono', Menlo,
-        Consolas, monospace;
+        'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular',
+        Menlo, Consolas, monospace;
 
     /* Radios sobrios (escala compacta: 2 · 4 · 6 · 8 · 10 · 12 px) */
     --radius-xs: calc(var(--radius) - 6px);
@@ -158,120 +163,120 @@
 
     --radius: 0.5rem;
 
-    /* Colores institucionales (hoja membretada) */
-    --mrlana-green: #225c54;
-    --mrlana-gold: #af8b51;
+    /* Identidad Mr. Clock — tinta negra, acento cian #3ACDDE (sin verde). */
+    --mrlana-green: #3acdde;
+    --mrlana-gold: #0e9fb3;
 
-    /* Lienzo y superficies (blanco cálido, como el papel membretado) */
-    --background: #f4f3ef;
-    --foreground: #14201d;
+    /* Lienzo y superficies (Linear/Attio: blanco con fondo #FAFAFA) */
+    --background: #fafafa;
+    --foreground: #0a0a0a;
     --surface-1: #ffffff;
-    --surface-2: #f8f7f4;
-    --surface-3: #efeee9;
+    --surface-2: #fafafa;
+    --surface-3: #f4f4f5;
     --card: var(--surface-1);
     --card-foreground: var(--foreground);
     --popover: #ffffff;
     --popover-foreground: var(--foreground);
 
-    /* Primario = verde institucional con texto blanco (7.7:1) */
-    --primary: #225c54;
+    /* Primario = tinta negra, acción principal (botones) con texto blanco */
+    --primary: #0a0a0a;
     --primary-foreground: #ffffff;
-    --primary-soft: #e4eeeb;
-    --primary-soft-foreground: #18433d;
+    --primary-soft: #f4f4f5;
+    --primary-soft-foreground: #0a0a0a;
 
-    --secondary: #eeede8;
-    --secondary-foreground: #18433d;
-    --muted: #f1f0ec;
-    --muted-foreground: #5b6b66;
-    --subtle-foreground: #6b7a75;
-    --accent: #eef1ef;
-    --accent-foreground: #14201d;
+    --secondary: #f4f4f5;
+    --secondary-foreground: #0a0a0a;
+    --muted: #fafafa;
+    --muted-foreground: #6e6e73;
+    --subtle-foreground: #8a8a8f;
+    --accent: #f4f4f5;
+    --accent-foreground: #0a0a0a;
 
-    /* Marca: verde institucional y derivados */
-    --brand: #225c54;
-    --brand-foreground: #ffffff;
-    --brand-strong: #225c54;
-    --brand-ink: #18433d;
-    --brand-soft: #e4eeeb;
-    --brand-soft-foreground: #18433d;
-    --brand-deep: #15332e;
+    /* Marca: cian #3ACDDE (acento único: foco, activo, enlaces, cifras clave) */
+    --brand: #3acdde;
+    --brand-foreground: #06333b;
+    --brand-strong: #0e9fb3;
+    --brand-ink: #0b7482;
+    --brand-soft: #e4f8fb;
+    --brand-soft-foreground: #0b6775;
+    --brand-deep: #0a0a0a;
     --brand-deep-foreground: #ffffff;
 
-    /* Marca: dorado */
-    --gold: #af8b51;
-    --gold-foreground: #1e1a12;
-    --gold-strong: #8a6a35;
-    --gold-soft: #f6efe3;
-    --gold-soft-foreground: #6b5124;
+    /* Acento secundario repintado a cian profundo (legible como texto) */
+    --gold: #0e9fb3;
+    --gold-foreground: #ffffff;
+    --gold-strong: #0b7482;
+    --gold-soft: #e4f8fb;
+    --gold-soft-foreground: #0b6775;
 
-    /* Informativo (azul petróleo, distinguible del verde institucional) */
-    --cyan: #2a6f86;
+    /* Informativo = familia cian */
+    --cyan: #0e9fb3;
     --cyan-foreground: #ffffff;
-    --cyan-strong: #22627a;
-    --cyan-soft: #e6f0f4;
-    --cyan-soft-foreground: #1b4f62;
+    --cyan-strong: #0b7482;
+    --cyan-soft: #e4f8fb;
+    --cyan-soft-foreground: #0b6775;
 
-    --brand-panel: #15332e;
+    --brand-panel: #0a0a0a;
     --brand-panel-foreground: #ffffff;
 
-    /* Estados (≥ 4.5:1, distinguibles del verde institucional) */
-    --success: #2e7d3a;
+    /* Estados (neutros modernos, ≥ 4.5:1) */
+    --success: #16a34a;
     --success-foreground: #ffffff;
-    --success-soft: #e8f3e7;
-    --success-soft-foreground: #1d5e27;
-    --warning: #a8620a;
+    --success-soft: #e9f7ee;
+    --success-soft-foreground: #107a39;
+    --warning: #c2710c;
     --warning-foreground: #ffffff;
-    --warning-soft: #fbf0dc;
-    --warning-soft-foreground: #74440a;
-    --danger: #b9372f;
+    --warning-soft: #fdf1dd;
+    --warning-soft-foreground: #8a4f08;
+    --danger: #dc2626;
     --danger-foreground: #ffffff;
-    --danger-soft: #fbeceb;
-    --danger-soft-foreground: #902a23;
-    --info: #22627a;
+    --danger-soft: #fdeaea;
+    --danger-soft-foreground: #a81e1e;
+    --info: #0e9fb3;
     --info-foreground: #ffffff;
-    --info-soft: #e6f0f4;
-    --info-soft-foreground: #1b4f62;
-    --neutral-soft: #efeee9;
-    --neutral-soft-foreground: #45524e;
+    --info-soft: #e4f8fb;
+    --info-soft-foreground: #0b6775;
+    --neutral-soft: #f4f4f5;
+    --neutral-soft-foreground: #52525b;
 
     --destructive: var(--danger);
     --destructive-foreground: var(--danger-foreground);
 
-    /* Bordes */
-    --border: #e4e2db;
-    --border-strong: #d0cdc3;
-    --input: #d7d4cb;
-    --ring: #2f7a6d;
+    /* Bordes (hairline #E8E8E8 — la estructura la dan los bordes, no sombras) */
+    --border: #e8e8e8;
+    --border-strong: #d8d8dc;
+    --input: #e2e2e5;
+    --ring: #3acdde;
 
-    /* Gráficas (verde, dorado y apoyos sobrios) */
-    --chart-1: #225c54;
-    --chart-2: #af8b51;
-    --chart-3: #5f9c90;
-    --chart-4: #2a6f86;
-    --chart-5: #c97a2b;
-    --chart-6: #8b8f98;
+    /* Gráficas (tinta + cian guían; apoyos sobrios) */
+    --chart-1: #0a0a0a;
+    --chart-2: #3acdde;
+    --chart-3: #0e9fb3;
+    --chart-4: #16a34a;
+    --chart-5: #c2710c;
+    --chart-6: #a1a1aa;
 
-    /* Barra lateral verde profundo */
-    --sidebar: #15332e;
-    --sidebar-foreground: #dfe7e4;
-    --sidebar-primary: #af8b51;
-    --sidebar-primary-foreground: #1e1a12;
-    --sidebar-accent: rgb(255 255 255 / 0.07);
-    --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: rgb(255 255 255 / 0.08);
-    --sidebar-ring: #c9a66b;
-    --sidebar-gold: #c9a66b;
+    /* Barra lateral clara (riel tipo Linear, acento cian en lo activo) */
+    --sidebar: #fafafa;
+    --sidebar-foreground: #52525b;
+    --sidebar-primary: #0a0a0a;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f0f0f1;
+    --sidebar-accent-foreground: #0a0a0a;
+    --sidebar-border: #e8e8e8;
+    --sidebar-ring: #3acdde;
+    --sidebar-gold: #3acdde;
 
     /* Barras de desplazamiento */
-    --scrollbar-thumb: rgb(20 32 29 / 0.2);
-    --scrollbar-thumb-hover: rgb(20 32 29 / 0.36);
+    --scrollbar-thumb: rgb(0 0 0 / 0.18);
+    --scrollbar-thumb-hover: rgb(0 0 0 / 0.32);
 
-    /* Elevación (discreta) */
-    --elev-1: 0 1px 2px 0 rgb(21 51 46 / 0.05);
+    /* Elevación (muy discreta, neutra) */
+    --elev-1: 0 1px 2px 0 rgb(0 0 0 / 0.04);
     --elev-2:
-        0 1px 2px 0 rgb(21 51 46 / 0.05), 0 6px 16px -6px rgb(21 51 46 / 0.12);
+        0 1px 2px 0 rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
     --elev-3:
-        0 2px 4px 0 rgb(21 51 46 / 0.06), 0 20px 40px -12px rgb(21 51 46 / 0.22);
+        0 2px 4px 0 rgb(0 0 0 / 0.05), 0 24px 48px -16px rgb(0 0 0 / 0.18);
 
     /* Movimiento */
     --duration-fast: 120ms;
@@ -286,103 +291,103 @@
     --icon-xl: 1.5rem;
 
     /* Barra de progreso de navegación (Inertia) */
-    --progress: #af8b51;
+    --progress: #3acdde;
 }
 
 /* ---------------------------------------------------------------- Oscuro -- */
 .dark {
     color-scheme: dark;
 
-    --background: #0e1614;
-    --foreground: #edf1ef;
-    --surface-1: #141e1c;
-    --surface-2: #192522;
-    --surface-3: #1f2d2a;
+    --background: #0a0a0b;
+    --foreground: #ededee;
+    --surface-1: #161618;
+    --surface-2: #1c1c1f;
+    --surface-3: #232327;
     --card: var(--surface-1);
     --card-foreground: var(--foreground);
-    --popover: #17221f;
+    --popover: #161618;
     --popover-foreground: var(--foreground);
 
-    --primary: #2b7366;
-    --primary-foreground: #ffffff;
-    --primary-soft: rgb(124 194 180 / 0.12);
-    --primary-soft-foreground: #9fd3c7;
+    --primary: #fafafa;
+    --primary-foreground: #0a0a0a;
+    --primary-soft: rgb(255 255 255 / 0.1);
+    --primary-soft-foreground: #e4e4e7;
 
-    --secondary: #1c2926;
-    --secondary-foreground: #edf1ef;
-    --muted: #19241f;
-    --muted-foreground: #a7b5b0;
-    --subtle-foreground: #8b9a95;
-    --accent: #1e2b28;
-    --accent-foreground: #edf1ef;
+    --secondary: #232327;
+    --secondary-foreground: #ededee;
+    --muted: #1c1c1f;
+    --muted-foreground: #a1a1aa;
+    --subtle-foreground: #8a8a90;
+    --accent: #232327;
+    --accent-foreground: #ededee;
 
-    --brand: #2b7366;
-    --brand-foreground: #ffffff;
-    --brand-strong: #7cc2b4;
-    --brand-ink: #bfe3da;
-    --brand-soft: rgb(124 194 180 / 0.12);
-    --brand-soft-foreground: #9fd3c7;
-    --brand-deep: #0b1311;
+    --brand: #3acdde;
+    --brand-foreground: #06333b;
+    --brand-strong: #5bd8e6;
+    --brand-ink: #8fe6f0;
+    --brand-soft: rgb(58 205 222 / 0.14);
+    --brand-soft-foreground: #8fe6f0;
+    --brand-deep: #050506;
     --brand-deep-foreground: #ffffff;
 
-    --gold: #c9a66b;
-    --gold-foreground: #1e1a12;
-    --gold-strong: #e2c792;
-    --gold-soft: rgb(201 166 107 / 0.14);
-    --gold-soft-foreground: #e2c792;
+    --gold: #5bd8e6;
+    --gold-foreground: #06333b;
+    --gold-strong: #8fe6f0;
+    --gold-soft: rgb(58 205 222 / 0.14);
+    --gold-soft-foreground: #8fe6f0;
 
-    --cyan: #6fb6cc;
-    --cyan-foreground: #0b2029;
-    --cyan-strong: #8cc8da;
-    --cyan-soft: rgb(111 182 204 / 0.13);
-    --cyan-soft-foreground: #a9d6e4;
+    --cyan: #5bd8e6;
+    --cyan-foreground: #06333b;
+    --cyan-strong: #8fe6f0;
+    --cyan-soft: rgb(58 205 222 / 0.13);
+    --cyan-soft-foreground: #a9e9f2;
 
-    --brand-panel: #0f2420;
+    --brand-panel: #050506;
     --brand-panel-foreground: #ffffff;
 
-    --success: #5cbf6b;
+    --success: #4ade80;
     --success-foreground: #04200a;
-    --success-soft: rgb(92 191 107 / 0.14);
-    --success-soft-foreground: #93d99d;
-    --warning: #e8a650;
+    --success-soft: rgb(74 222 128 / 0.14);
+    --success-soft-foreground: #86efac;
+    --warning: #e0a152;
     --warning-foreground: #2a1700;
-    --warning-soft: rgb(232 166 80 / 0.14);
+    --warning-soft: rgb(224 161 82 / 0.14);
     --warning-soft-foreground: #f1c88f;
-    --danger: #ec7a71;
+    --danger: #f87171;
     --danger-foreground: #2a0503;
-    --danger-soft: rgb(236 122 113 / 0.15);
-    --danger-soft-foreground: #f4aaa4;
-    --info: #6fb6cc;
-    --info-foreground: #0b2029;
-    --info-soft: rgb(111 182 204 / 0.13);
-    --info-soft-foreground: #a9d6e4;
+    --danger-soft: rgb(248 113 113 / 0.15);
+    --danger-soft-foreground: #fca5a5;
+    --info: #5bd8e6;
+    --info-foreground: #06333b;
+    --info-soft: rgb(58 205 222 / 0.13);
+    --info-soft-foreground: #a9e9f2;
     --neutral-soft: rgb(255 255 255 / 0.07);
-    --neutral-soft-foreground: #c5d0cc;
+    --neutral-soft-foreground: #c4c4c8;
 
     --destructive: var(--danger);
     --destructive-foreground: var(--danger-foreground);
 
-    --border: rgb(255 255 255 / 0.08);
-    --border-strong: rgb(255 255 255 / 0.15);
-    --input: rgb(255 255 255 / 0.13);
-    --ring: #7cc2b4;
+    --border: rgb(255 255 255 / 0.09);
+    --border-strong: rgb(255 255 255 / 0.16);
+    --input: rgb(255 255 255 / 0.14);
+    --ring: #3acdde;
 
-    --chart-1: #7cc2b4;
-    --chart-2: #c9a66b;
-    --chart-3: #4f9a8b;
-    --chart-4: #6fb6cc;
-    --chart-5: #e8a650;
-    --chart-6: #9aa3ad;
+    --chart-1: #fafafa;
+    --chart-2: #3acdde;
+    --chart-3: #5bd8e6;
+    --chart-4: #4ade80;
+    --chart-5: #e0a152;
+    --chart-6: #a1a1aa;
 
-    --sidebar: #0b1311;
-    --sidebar-foreground: #d3ddd9;
-    --sidebar-primary: #c9a66b;
-    --sidebar-primary-foreground: #1e1a12;
+    --sidebar: #0a0a0b;
+    --sidebar-foreground: #a1a1aa;
+    --sidebar-primary: #fafafa;
+    --sidebar-primary-foreground: #0a0a0a;
     --sidebar-accent: rgb(255 255 255 / 0.06);
-    --sidebar-accent-foreground: #ffffff;
+    --sidebar-accent-foreground: #fafafa;
     --sidebar-border: rgb(255 255 255 / 0.07);
-    --sidebar-ring: #c9a66b;
-    --sidebar-gold: #c9a66b;
+    --sidebar-ring: #3acdde;
+    --sidebar-gold: #3acdde;
 
     --scrollbar-thumb: rgb(255 255 255 / 0.16);
     --scrollbar-thumb-hover: rgb(255 255 255 / 0.3);
@@ -391,7 +396,7 @@
     --elev-2: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 8px 20px -6px rgb(0 0 0 / 0.5);
     --elev-3: 0 2px 4px 0 rgb(0 0 0 / 0.3), 0 24px 48px -12px rgb(0 0 0 / 0.65);
 
-    --progress: #c9a66b;
+    --progress: #3acdde;
 }
 
 /* ------------------------------------------------- Gráficas (unovis) -- */
@@ -508,9 +513,16 @@
 
     body {
         @apply bg-background text-foreground;
+        /* Contenido operativo a 14px, denso tipo Linear/Attio. */
+        font-size: 0.875rem;
+        line-height: 1.5;
+        letter-spacing: -0.006em;
         font-feature-settings:
             'kern' 1,
-            'liga' 1;
+            'liga' 1,
+            'cv11' 1;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
     }
 
     /* Títulos: Inter seminegrita, interlineado ajustado. */
@@ -530,7 +542,7 @@
     }
 
     ::selection {
-        background-color: color-mix(in oklch, var(--gold) 35%, transparent);
+        background-color: color-mix(in oklch, var(--brand) 32%, transparent);
     }
 
     /* Objetivos táctiles cómodos en pantallas pequeñas (≥ 40 px) */
