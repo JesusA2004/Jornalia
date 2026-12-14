@@ -8,38 +8,40 @@
  * El logotipo oficial (docs/identidad/GUIA_MARCA_DIGITAL.md) nunca se modifica.
  */
 export const brand = {
-  green: '#225C54',
-  gold: '#AF8B51',
-  deep: '#12302B',
+  /** `green` conserva el nombre por compatibilidad; ahora es la tinta negra. */
+  green: '#0A0A0A',
+  /** `gold` conserva el nombre; ahora es el acento cian #3ACDDE. */
+  gold: '#3ACDDE',
+  deep: '#0A0A0A',
   black: '#000000',
   white: '#FFFFFF',
-  /** Degradado institucional (encabezados y botón de marcaje), texto blanco. */
-  gradient: ['#2A6B62', '#173F3A'] as const,
+  /** Degradado de marca (encabezados y botón de marcaje), texto blanco. */
+  gradient: ['#1A1A1A', '#000000'] as const,
 } as const;
 
 export const palette = {
   light: {
-    background: '#F4F6F5',
+    background: '#FAFAFA',
     surface: '#FFFFFF',
-    surfaceMuted: '#ECF1EF',
-    border: '#DDE5E2',
-    borderStrong: '#C3CFCB',
-    text: '#0B1513',
-    textMuted: '#4A5754',
-    textSubtle: '#76847F',
+    surfaceMuted: '#F4F4F5',
+    border: '#E8E8E8',
+    borderStrong: '#D8D8DC',
+    text: '#0A0A0A',
+    textMuted: '#6E6E73',
+    textSubtle: '#8A8A8F',
     primary: brand.green,
-    primaryPressed: '#1A4A43',
+    primaryPressed: '#262626',
     onPrimary: '#FFFFFF',
     brandStrong: brand.green,
-    brandSoft: '#E4EFEC',
-    brandInk: '#123A34',
+    brandSoft: '#E4F8FB',
+    brandInk: '#0B6775',
     brandDeep: brand.deep,
-    /** Enlaces y acentos de texto. */
-    accent: brand.green,
-    accentSoft: '#E4EFEC',
+    /** Enlaces y acentos de texto (cian). */
+    accent: '#0E9FB3',
+    accentSoft: '#E4F8FB',
     gold: brand.gold,
-    goldStrong: '#7E6236',
-    goldSoft: '#F6EFE3',
+    goldStrong: '#0B7482',
+    goldSoft: '#E4F8FB',
     success: '#2F8F3A',
     successBg: '#E5F4E7',
     warning: '#A35F00',

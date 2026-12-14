@@ -41,7 +41,7 @@ function ReceiptBody({ receipt, tz, stale }: { receipt: PunchReceipt; tz: string
   const share = () =>
     Share.share({
       message: [
-        'Comprobante de marcaje — MR LANA Asistencias',
+        'Comprobante de marcaje — Mr. Clock',
         `${PUNCH_TYPE_LABEL[p.type]}: ${formatDateTime(p.server_time, tz)} (${tz})`,
         `Folio: ${receipt.receipt_code}`,
         `Huella de integridad: ${p.hash}`,

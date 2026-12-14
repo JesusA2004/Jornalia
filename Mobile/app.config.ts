@@ -16,7 +16,7 @@ const variant = (process.env.APP_VARIANT ?? 'production') as 'development' | 'pr
 const basePackage = process.env.ANDROID_PACKAGE ?? 'mx.mrlana.asistencias';
 const packageId = variant === 'production' ? basePackage : `${basePackage}.${variant === 'development' ? 'dev' : 'preview'}`;
 const appName =
-  variant === 'production' ? 'MR LANA Asistencias' : `MR LANA Asistencias (${variant === 'development' ? 'Dev' : 'Preview'})`;
+  variant === 'production' ? 'Mr. Clock' : `Mr. Clock (${variant === 'development' ? 'Dev' : 'Preview'})`;
 const easProjectId = process.env.EAS_PROJECT_ID;
 
 /**
@@ -33,8 +33,8 @@ const googleServicesFile =
       ? './google-services.json'
       : undefined;
 
-/** Superficie oscura de marca (docs/identidad/GUIA_MARCA_DIGITAL.md). */
-const BRAND_DEEP = '#12302B';
+/** Superficie oscura de marca Mr. Clock (tinta negra). */
+const BRAND_DEEP = '#0A0A0A';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -56,7 +56,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     versionCode: 1,
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
-      backgroundColor: '#A0E04E',
+      backgroundColor: '#0A0A0A',
       foregroundImage: './assets/brand/adaptive-foreground.png',
       backgroundImage: './assets/brand/adaptive-background.png',
       monochromeImage: './assets/brand/adaptive-monochrome.png',
@@ -96,7 +96,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-splash-screen',
       {
         backgroundColor: BRAND_DEEP,
-        image: './assets/brand/logo.png',
+        image: './assets/brand/mrclock.png',
         imageWidth: 220,
       },
     ],

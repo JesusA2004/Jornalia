@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiRequestError, describeError } from '@/api/errors';
@@ -112,26 +113,26 @@ export default function LoginScreen() {
       <KeyboardAwareScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bottomOffset={110}>
           <BrandGradient style={[styles.hero, { paddingTop: insets.top + spacing.xxl }]}>
             <View style={styles.heroRow}>
-              <View style={{ flex: 1, gap: spacing.md }}>
+              <Animated.View entering={FadeInDown.duration(520)} style={{ flex: 1, gap: spacing.md }}>
                 <Logo width={168} />
                 <AppText variant="heading" style={{ color: '#FFFFFF' }}>
                   Asistencias
                 </AppText>
-              </View>
+              </Animated.View>
               <Mascot pose="saludo" height={150} />
             </View>
             <View style={[styles.band, { backgroundColor: brand.gold }]} />
           </BrandGradient>
 
           <View style={[styles.form, { backgroundColor: colors.background }]}>
-            <View style={{ gap: spacing.xs }}>
+            <Animated.View entering={FadeInUp.duration(520).delay(120)} style={{ gap: spacing.xs }}>
               <AppText variant="title" accessibilityRole="header">
                 Iniciar sesión
               </AppText>
               <AppText variant="body" color="textMuted">
                 Con el correo de tu empresa
               </AppText>
-            </View>
+            </Animated.View>
 
             {notice ? <Banner tone="warning" title={notice} /> : null}
             {error ? (

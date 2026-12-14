@@ -100,7 +100,7 @@ export default function KioskScreen() {
           onLongPress={() => setExitOpen(true)}
           delayLongPress={2000}
           accessibilityRole="image"
-          accessibilityLabel="Mr. Lana"
+          accessibilityLabel="Mr. Clock"
           accessibilityHint="Mantén presionado para salir del modo kiosco">
           <Logo width={110} />
         </Pressable>
