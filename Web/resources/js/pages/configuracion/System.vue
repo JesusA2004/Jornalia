@@ -251,7 +251,7 @@ const help = [
         <SectionCard title="Integraciones" :icon="Cable" divided>
             <dl class="divide-y text-sm">
                 <div class="flex items-center justify-between gap-3 py-2.5">
-                    <dt class="text-muted-foreground">Mr. Lana People</dt>
+                    <dt class="text-muted-foreground">API de personal</dt>
                     <dd>
                         <StatusBadge
                             :status="

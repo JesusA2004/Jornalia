@@ -73,7 +73,7 @@ class IncidenceTypeController extends AdminController
             'approval_route' => ['required', Rule::in(array_keys(IncidenceCatalog::APPROVAL_ROUTES))],
             'employee_requestable' => ['required', 'boolean'],
             'external_code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_\-]+$/'],
-        ], [], ['evidence_kind' => 'evidencia', 'evidence_description' => 'justificante', 'approval_route' => 'autorización', 'external_code' => 'código en People']);
+        ], [], ['evidence_kind' => 'evidencia', 'evidence_description' => 'justificante', 'approval_route' => 'autorización', 'external_code' => 'código en la API']);
         $data['evidence_description'] = filled($data['evidence_description'] ?? null) ? trim((string) $data['evidence_description']) : null;
 
         if ($data['requires_evidence'] && blank($data['evidence_kind'])) {
@@ -157,13 +157,13 @@ class IncidenceTypeController extends AdminController
     {
         $run = $people->run($source, $request->user());
         if ($run === null) {
-            $this->toast('People sin configurar.', 'warning');
+            $this->toast('API de personal sin configurar.', 'warning');
 
             return back();
         }
         $stats = $run->stats ?? [];
         $this->toast(match ($run->status) {
-            'failed' => 'No se pudo conectar con People.',
+            'failed' => 'No se pudo conectar con la API de personal.',
             'partial' => sprintf('Recibidas %d; %d con error.', $stats['created'] ?? 0, $stats['errors'] ?? 0),
             default => sprintf('Recibidas %d nuevas.', $stats['created'] ?? 0),
         }, in_array($run->status, ['failed', 'partial'], true) ? 'warning' : 'success');

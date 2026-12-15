@@ -159,7 +159,7 @@ function syncPeople(): void {
 const help: HelpStep[] = [
     {
         title: 'Catálogo cerrado',
-        text: 'Los tipos no se agregan ni se borran. RH ajusta evidencia, folio, quién autoriza y el código de People.',
+        text: 'Los tipos no se agregan ni se borran. RH ajusta evidencia, folio, quién autoriza y el código en la API de personal.',
         icon: Lock,
     },
     {
@@ -203,7 +203,7 @@ const help: HelpStep[] = [
                             >
                             <TableHead>Autoriza</TableHead>
                             <TableHead class="hidden lg:table-cell"
-                                >Código People</TableHead
+                                >Código API</TableHead
                             >
                             <TableHead>Estado</TableHead>
                             <TableHead v-if="can.manage" class="w-24" />
@@ -352,7 +352,7 @@ const help: HelpStep[] = [
                 </form>
             </SectionCard>
 
-            <SectionCard title="Mr. Lana People" :icon="RefreshCcw" divided>
+            <SectionCard title="API de personal" :icon="RefreshCcw" divided>
                 <div class="grid gap-3 text-sm">
                     <StatusBadge
                         class="justify-self-start"
@@ -455,7 +455,7 @@ const help: HelpStep[] = [
                     label="El colaborador puede solicitarla"
                 />
                 <FormField
-                    label="Código en People"
+                    label="Código en la API"
                     hint="Opcional"
                     :error="form.errors.external_code"
                     v-slot="{ id }"

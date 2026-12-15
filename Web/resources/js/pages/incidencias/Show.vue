@@ -122,7 +122,7 @@ const details = computed<KeyValueItem[]>(() => [
         ? [
               {
                   key: 'cancel',
-                  label: `Cancelada por ${i.value.cancelled_by ?? 'People'}`,
+                  label: `Cancelada por ${i.value.cancelled_by ?? 'la API de personal'}`,
                   value: i.value.cancellation_reason,
                   full: true,
               },

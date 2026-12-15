@@ -15,6 +15,7 @@ use App\Models\IntegrationRun;
 use App\Models\Position;
 use App\Models\Schedule;
 use App\Models\User;
+use App\Models\VacationAdjustment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -29,15 +30,25 @@ use Throwable;
  *  - Duplicados (en el archivo o contra la base) y referencias desconocidas se
  *    reportan como conflictos; nunca se sobrescriben expedientes ajenos.
  *  - Cada ejecución queda registrada en `integration_runs`.
+ *  - Opcionales: `seniority_starts_on` (antigüedad reconocida) y
+ *    `vacation_days_used` (días ya disfrutados en el año de servicio en curso),
+ *    que se registra como ajuste de saldo inicial idempotente. Sin ellos las
+ *    vacaciones se calculan sólo por LFT.
  */
 final class PeopleSynchronizer
 {
     private const CONTRACT_ALIASES = ['indeterminado' => 'indefinite', 'tiempo_indeterminado' => 'indefinite', 'determinado' => 'fixed_term', 'obra' => 'fixed_term', 'temporada' => 'seasonal', 'prueba' => 'trial', 'capacitacion' => 'training'];
 
+    /** Prefijo del motivo de los ajustes de saldo inicial (permite la idempotencia). */
+    public const VACATION_REASON_PREFIX = 'Saldo inicial: días ya disfrutados';
+
     private const MODALITY_ALIASES = ['presencial' => 'onsite', 'remoto' => 'remote', 'hibrido' => 'hybrid', 'campo' => 'field'];
 
     /** @var array<string, array<string, int>> */
     private array $codes = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $vacationDetails = [];
 
     public function __construct(
         private readonly WorkforceService $workforce,
@@ -47,7 +58,8 @@ final class PeopleSynchronizer
     public function run(User $by, PeopleSource $source, bool $dryRun = false): IntegrationRun
     {
         $startedAt = now();
-        $stats = ['total' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'conflicts' => 0];
+        $stats = ['total' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'conflicts' => 0, 'seniority_set' => 0, 'vacation_balances' => 0];
+        $this->vacationDetails = [];
         $conflicts = [];
         $status = 'completed';
         $error = null;
@@ -106,7 +118,7 @@ final class PeopleSynchronizer
             'source' => $source->name(),
             'kind' => $source->name() === 'csv' ? 'import' : 'sync',
             'status' => $status === 'failed' ? 'failed' : ($dryRun ? 'simulated' : ($stats['conflicts'] > 0 ? 'partial' : 'completed')),
-            'stats' => $stats + ['dry_run' => $dryRun],
+            'stats' => $stats + ['dry_run' => $dryRun] + ($this->vacationDetails !== [] ? ['vacation_details' => $this->vacationDetails] : []),
             'conflicts' => $conflicts,
             'started_by' => $by->id,
             'started_at' => $startedAt,
@@ -175,6 +187,20 @@ final class PeopleSynchronizer
             return ['type' => 'invalid', 'message' => 'El NSS debe tener 11 dígitos.'];
         }
 
+        $seniority = null;
+        if ($r->seniorityStartsOn !== null) {
+            $seniority = $this->parseDate($r->seniorityStartsOn);
+            if ($seniority === null) {
+                return ['type' => 'invalid', 'message' => 'Fecha de antigüedad inválida: usa AAAA-MM-DD o DD/MM/AAAA.'];
+            }
+            if ($seniority > now()->toDateString()) {
+                return ['type' => 'invalid', 'message' => 'La fecha de antigüedad no puede ser futura.'];
+            }
+        }
+        if ($r->vacationDaysUsed !== null && (! preg_match('/^\d{1,3}$/', $r->vacationDaysUsed) || (int) $r->vacationDaysUsed > 366)) {
+            return ['type' => 'invalid', 'message' => 'Los días de vacaciones disfrutados deben ser un entero entre 0 y 366.'];
+        }
+
         $linked = $r->externalId !== null
             ? Employee::query()->where('external_source', $source->externalSource())->where('external_id', $r->externalId)->first()
             : null;
@@ -194,13 +220,10 @@ final class PeopleSynchronizer
                 'phone' => $r->phone,
             ], fn ($v) => $v !== null);
             $linked->fill($changes);
-            if ($linked->isDirty()) {
-                $linked->forceFill(['external_synced_at' => now()])->save();
-                $stats['updated']++;
-            } else {
-                $linked->forceFill(['external_synced_at' => now()])->save();
-                $stats['unchanged']++;
-            }
+            $dirty = $linked->isDirty();
+            $linked->forceFill(['external_synced_at' => now()])->save();
+            $vacationChanged = $this->applyVacationData($by, $linked, $r, $seniority, $stats);
+            $stats[$dirty || $vacationChanged ? 'updated' : 'unchanged']++;
 
             return null;
         }
@@ -218,6 +241,9 @@ final class PeopleSynchronizer
         $birth = $r->birthDate !== null ? $this->parseDate($r->birthDate) : null;
         if ($startsOn === null || ($r->birthDate !== null && $birth === null)) {
             return ['type' => 'invalid', 'message' => 'Fecha inválida: usa AAAA-MM-DD o DD/MM/AAAA.'];
+        }
+        if ($seniority !== null && $seniority > $startsOn) {
+            return ['type' => 'invalid', 'message' => 'La fecha de antigüedad no puede ser posterior a la de ingreso.'];
         }
 
         $assignment = [];
@@ -243,7 +269,7 @@ final class PeopleSynchronizer
         $contract = $this->enumValue($r->contractType, self::CONTRACT_ALIASES, ContractType::class) ?? 'indefinite';
         $modality = $this->enumValue($r->workModality, self::MODALITY_ALIASES, WorkModality::class) ?? 'onsite';
 
-        $this->workforce->hire($by, [
+        $employee = $this->workforce->hire($by, [
             'employee_number' => $r->employeeNumber,
             'first_name' => $r->firstName,
             'last_name' => $r->lastName,
@@ -257,11 +283,74 @@ final class PeopleSynchronizer
             'external_source' => $r->externalId !== null ? $source->externalSource() : null,
             'external_id' => $r->externalId,
             'external_synced_at' => $r->externalId !== null ? now() : null,
-        ], ['starts_on' => $startsOn, 'contract_type' => $contract, 'work_modality' => $modality], $assignment);
+        ], ['starts_on' => $startsOn, 'seniority_starts_on' => $seniority ?? $startsOn, 'contract_type' => $contract, 'work_modality' => $modality], $assignment);
 
+        $recognized = $seniority !== null && $seniority !== $startsOn;
+        if ($recognized) {
+            $stats['seniority_set']++;
+        }
+        $this->applyVacationData($by, $employee, $r, null, $stats, $recognized ? ['seniority_starts_on' => $seniority] : []);
         $stats['created']++;
 
         return null;
+    }
+
+    /**
+     * Antigüedad reconocida y días ya disfrutados del año de servicio vigente.
+     * El saldo inicial es un ajuste negativo; si la fuente repite el mismo valor
+     * no se registra nada, y si cambia se agrega la diferencia (los ajustes no
+     * se editan ni se borran).
+     *
+     * @param  array<string, int>  $stats
+     * @param  array<string, mixed>  $detail  datos ya aplicados en el alta (vista previa)
+     */
+    private function applyVacationData(User $by, Employee $employee, PersonRecord $r, ?string $seniority, array &$stats, array $detail = []): bool
+    {
+        $today = CarbonImmutable::today();
+        $employment = ($seniority !== null || $r->vacationDaysUsed !== null) ? $employee->employmentOn($today) : null;
+
+        $changed = false;
+        if ($employment !== null && $seniority !== null && $employment->seniority_starts_on?->toDateString() !== $seniority) {
+            $before = $employment->seniority_starts_on?->toDateString();
+            $employment->forceFill(['seniority_starts_on' => $seniority])->save();
+            $this->audit->log('employment.seniority_synced', $employment, 'Antigüedad reconocida desde la fuente de personal: '.$employee->fullName(), [], null, ['seniority_starts_on' => $before], ['seniority_starts_on' => $seniority]);
+            $stats['seniority_set']++;
+            $changed = true;
+            $detail['seniority_starts_on'] = $seniority;
+        }
+
+        if ($employment !== null && $r->vacationDaysUsed !== null) {
+            $serviceYear = (int) CarbonImmutable::parse($employment->seniority_starts_on)->diffInYears($today);
+            $target = -1 * (int) $r->vacationDaysUsed;
+            $current = (int) VacationAdjustment::query()
+                ->where('employment_id', $employment->id)->where('service_year', $serviceYear)
+                ->where('reason', 'like', self::VACATION_REASON_PREFIX.'%')->sum('days');
+            $diff = $target - $current;
+            if ($diff !== 0) {
+                $adjustment = VacationAdjustment::query()->create([
+                    'organization_id' => $employee->organization_id,
+                    'employee_id' => $employee->id,
+                    'employment_id' => $employment->id,
+                    'service_year' => $serviceYear,
+                    'days' => $diff,
+                    'reason' => sprintf('%s (%d) en el año de servicio %d, según la fuente de personal.', self::VACATION_REASON_PREFIX, (int) $r->vacationDaysUsed, $serviceYear),
+                    'created_by' => $by->id,
+                ]);
+                $this->audit->log('vacations.initial_balance', $adjustment, 'Saldo inicial de vacaciones: '.$employee->fullName(), [
+                    'service_year' => $serviceYear, 'days_used' => (int) $r->vacationDaysUsed, 'adjustment' => $diff,
+                ]);
+                $stats['vacation_balances']++;
+                $changed = true;
+                $detail['vacation_days_used'] = (int) $r->vacationDaysUsed;
+                $detail['service_year'] = $serviceYear;
+            }
+        }
+
+        if ($detail !== [] && count($this->vacationDetails) < 500) {
+            $this->vacationDetails[] = ['employee_number' => $employee->employee_number, 'name' => $employee->fullName()] + $detail;
+        }
+
+        return $changed;
     }
 
     private function parseDate(string $value): ?string

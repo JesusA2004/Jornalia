@@ -2,13 +2,10 @@
 
 namespace App\Domain\Integrations\People;
 
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
-
 /**
- * Cliente HTTP de incidencias aprobadas en People (`services.people.url` y
- * `services.people.token`). Sin credenciales queda «Sin configurar»: nunca
- * simula una conexión productiva.
+ * Incidencias aprobadas desde la API de personal (contrato de People). URL y
+ * token por organización o del .env. Sin credenciales queda «Sin configurar»:
+ * nunca simula una conexión productiva.
  *
  * Contrato esperado: GET {url}/incidences?status=approved&since=YYYY-MM-DD&page=N
  * → { data: [...], next_page_url: string|null }.
@@ -17,35 +14,29 @@ final class HttpPeopleIncidenceSource implements PeopleIncidenceSource
 {
     private const MAX_PAGES = 200;
 
+    public function __construct(private readonly PersonnelApiConfig $config) {}
+
     public function isConfigured(): bool
     {
-        return filled(config('services.people.url')) && filled(config('services.people.token'));
+        return $this->config->isConfigured();
     }
 
     public function approvedSince(?string $since): iterable
     {
         if (! $this->isConfigured()) {
-            throw new PeopleSourceException('La integración con People no está configurada.');
+            throw new PeopleSourceException('La API de personal no está configurada.');
         }
 
-        $url = rtrim((string) config('services.people.url'), '/').'/incidences';
-
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
-            try {
-                $response = Http::withToken((string) config('services.people.token'))
-                    ->acceptJson()->timeout(20)->retry(2, 500, throw: false)
-                    ->get($url, array_filter(['status' => 'approved', 'since' => $since, 'page' => $page]));
-            } catch (ConnectionException $e) {
-                throw new PeopleSourceException('No fue posible conectar con People.', previous: $e);
-            }
+            $response = $this->config->get('incidences', array_filter(['status' => 'approved', 'since' => $since, 'page' => $page]));
 
             if (! $response->successful()) {
-                throw new PeopleSourceException('People respondió con estado '.$response->status().'.');
+                throw new PeopleSourceException('La API de personal respondió con estado '.$response->status().'.');
             }
 
             $data = $response->json('data');
             if (! is_array($data)) {
-                throw new PeopleSourceException('Respuesta de People sin el arreglo «data».');
+                throw new PeopleSourceException('Respuesta de la API de personal sin el arreglo «data».');
             }
 
             foreach ($data as $row) {

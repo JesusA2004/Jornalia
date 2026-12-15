@@ -161,7 +161,7 @@ watch(
                 v-model="model.subdepartment_id"
                 :options="subdepartments"
                 placeholder="Sin subdepartamento"
-                empty-text="Sin subdepartamentos en People."
+                empty-text="Sin subdepartamentos."
                 :invalid="invalid"
                 clearable
             />
@@ -178,7 +178,7 @@ watch(
                 v-model="model.area_id"
                 :options="areas"
                 placeholder="Sin área"
-                empty-text="Sin áreas en People."
+                empty-text="Sin áreas."
                 :invalid="invalid"
                 clearable
             />
@@ -211,7 +211,7 @@ watch(
                 v-model="model.employee_group_id"
                 :options="options.groups ?? []"
                 placeholder="Sin grupo"
-                empty-text="Sin grupos en People."
+                empty-text="Sin grupos."
                 :invalid="invalid"
                 clearable
             />

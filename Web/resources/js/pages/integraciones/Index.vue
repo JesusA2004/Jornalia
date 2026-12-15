@@ -7,6 +7,7 @@ import {
     FlaskConical,
     History,
     KeyRound,
+    FileJson,
     Link2,
     PlugZap,
     RefreshCw,
@@ -25,7 +26,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { HelpStep, Tone } from '@/types';
 import ApiDocsPanel from './components/ApiDocsPanel.vue';
 import ClientsPanel from './components/ClientsPanel.vue';
-import type { ApiClientsProps } from './types';
+import PersonnelApiPanel from './components/PersonnelApiPanel.vue';
+import type { ApiClientsProps, PersonnelApiStatus } from './types';
 
 defineOptions({
     layout: {
@@ -60,6 +62,7 @@ type Run = {
 
 const props = defineProps<{
     people: { configured: boolean; last_success_at: string | null };
+    personnel_api: PersonnelApiStatus;
     people_incidences: {
         configured: boolean;
         last_success_at: string | null;
@@ -95,7 +98,8 @@ const SOURCES: Record<string, string> = {
     people_structure: 'Estructura y bajas',
     people_incidences: 'Incidencias y vacaciones',
     people_api: 'Colaboradores (API)',
-    csv: 'Colaboradores (CSV)',
+    people_load: 'Carga de colaboradores (API)',
+    csv: 'Colaboradores (archivo)',
 };
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
@@ -146,23 +150,38 @@ function summary(run: Run): string {
 
 const help: HelpStep[] = [
     {
-        title: 'Origen de datos',
-        text: 'People es el origen de altas, bajas, departamentos, puestos y sucursales.',
+        title: 'API de personal',
+        text: 'Escribe la URL base y el token de tu sistema de personal. El token se guarda cifrado y no vuelve a mostrarse.',
         icon: Link2,
     },
     {
+        title: 'Contrato',
+        text: 'GET con «Authorization: Bearer», paginado con ?page=N. Responde { data: [...], next_page_url }. Recursos: /employees, /branches, /departments, /positions, /terminations?since=, /incidences?status=approved&since= y, opcionales, /areas y /groups.',
+        icon: FileJson,
+    },
+    {
+        title: 'Campos de /employees',
+        text: 'external_id, employee_number, first_name, last_name, second_last_name, email, phone, birth_date, curp, rfc, nss, starts_on, branch_code, department_code, subdepartment_code, area_code, group_code, position_code, schedule_code, contract_type, work_modality. Opcionales para vacaciones: seniority_starts_on y vacation_days_used.',
+        icon: FileJson,
+    },
+    {
+        title: 'Vacaciones',
+        text: 'Se calculan solas por antigüedad (LFT art. 76). Si la API manda vacation_days_used, se registra como saldo inicial del año de servicio, sin duplicar.',
+        icon: RefreshCw,
+    },
+    {
         title: 'Sin duplicados',
-        text: 'Cada registro se vincula por su identificador de People; repetir la sincronización no duplica nada.',
+        text: 'Cada registro se vincula por su external_id; repetir la sincronización no duplica nada.',
         icon: RefreshCw,
     },
     {
         title: 'Bajas',
-        text: 'Una baja en People desactiva el acceso a la app el mismo día.',
+        text: 'Una baja recibida desactiva el acceso a la app el mismo día.',
         icon: UserMinus,
     },
     {
         title: 'Datos incompletos',
-        text: 'No se crean: aparecen en el detalle para corregirlos en People.',
+        text: 'No se crean: aparecen en el detalle para corregirlos en el origen.',
         icon: AlertTriangle,
     },
     {
@@ -172,7 +191,7 @@ const help: HelpStep[] = [
     },
     {
         title: 'Sistemas conectados',
-        text: 'Cada sistema de Mr. Lana recibe su propio token con permisos por recurso. El token sólo puede lo que puede su responsable.',
+        text: 'Cada sistema externo recibe su propio token con permisos por recurso. El token sólo puede lo que puede su responsable.',
         icon: PlugZap,
     },
     {
@@ -196,7 +215,7 @@ const help: HelpStep[] = [
 <template>
     <PageHeader
         title="Integraciones"
-        description="Mr. Lana People y sistemas conectados por API."
+        description="API de personal y sistemas conectados."
         :icon="Link2"
         :help="help"
         help-title="Integraciones"
@@ -222,7 +241,7 @@ const help: HelpStep[] = [
             class="w-full justify-start overflow-x-auto"
         >
             <TabsTrigger value="people"
-                ><Link2 aria-hidden="true" />Mr. Lana People</TabsTrigger
+                ><Link2 aria-hidden="true" />API de personal</TabsTrigger
             >
             <TabsTrigger value="clients"
                 ><PlugZap aria-hidden="true" />Sistemas conectados</TabsTrigger
@@ -233,7 +252,9 @@ const help: HelpStep[] = [
         </TabsList>
 
         <TabsContent value="people" class="grid gap-5">
-            <SectionCard title="Mr. Lana People" :icon="Link2">
+            <PersonnelApiPanel :api="personnel_api" :can-manage="can.sync" />
+
+            <SectionCard title="Sincronización" :icon="Link2">
                 <div
                     class="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm"
                 >
@@ -269,7 +290,7 @@ const help: HelpStep[] = [
                     :description="
                         people.configured
                             ? 'Ejecuta la primera sincronización.'
-                            : 'Configura PEOPLE_API_URL y PEOPLE_API_TOKEN.'
+                            : 'Configura la URL y el token de la API.'
                     "
                     class="py-12"
                 />

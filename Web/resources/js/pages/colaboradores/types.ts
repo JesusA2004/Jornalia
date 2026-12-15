@@ -298,7 +298,7 @@ export type Identifiers = {
 
 export type ImportConflict = {
     line: number | null;
-    /** Registro de People: colaborador, sucursal, departamento, área, grupo, baja… */
+    /** Registro de la API de personal: colaborador, sucursal, departamento, área, grupo, baja… */
     entity?: string | null;
     employee_number: string | null;
     external_id: string | null;
@@ -316,7 +316,19 @@ export type IntegrationRunStats = {
     terminated?: number;
     catalogs_created?: number;
     catalogs_updated?: number;
+    seniority_set?: number;
+    vacation_balances?: number;
+    /** Antigüedad reconocida y días ya disfrutados recibidos de la fuente. */
+    vacation_details?: VacationDetail[];
     dry_run?: boolean;
+};
+
+export type VacationDetail = {
+    employee_number: string;
+    name: string;
+    seniority_starts_on?: string;
+    vacation_days_used?: number;
+    service_year?: number;
 };
 
 export type IntegrationRunData = {

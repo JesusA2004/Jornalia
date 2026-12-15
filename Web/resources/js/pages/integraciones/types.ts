@@ -73,3 +73,22 @@ export type ApiClientsProps = {
     token: { client_id: number; name: string; token: string } | null;
     webhook_secret: { client_id: number; name: string; secret: string } | null;
 };
+
+/** API de personal (contrato de People). El token nunca llega al navegador. */
+export type PersonnelApiStatus = {
+    configured: boolean;
+    /** `organization` = guardada desde la web; `environment` = .env del servidor. */
+    origin: 'organization' | 'environment' | null;
+    base_url: string | null;
+    has_token: boolean;
+    is_active: boolean;
+    updated_at: string | null;
+    last_test: {
+        at: string;
+        ok: boolean;
+        message: string | null;
+        count: number | null;
+        fields: string[];
+    } | null;
+    accepted_fields: string[];
+};

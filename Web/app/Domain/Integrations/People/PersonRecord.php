@@ -4,7 +4,7 @@ namespace App\Domain\Integrations\People;
 
 /**
  * Registro de persona normalizado proveniente de una fuente externa
- * (CSV o API de People). Los valores llegan como cadenas; el sincronizador
+ * (archivo o API de personal). Los valores llegan como cadenas; el sincronizador
  * los valida.
  */
 final readonly class PersonRecord
@@ -36,6 +36,8 @@ final readonly class PersonRecord
         public ?string $subdepartmentCode = null,
         public ?string $areaCode = null,
         public ?string $groupCode = null,
+        public ?string $seniorityStartsOn = null,
+        public ?string $vacationDaysUsed = null,
     ) {}
 
     /**
@@ -77,6 +79,8 @@ final readonly class PersonRecord
             subdepartmentCode: $v('subdepartment_code'),
             areaCode: $v('area_code'),
             groupCode: $v('group_code'),
+            seniorityStartsOn: $v('seniority_starts_on'),
+            vacationDaysUsed: $v('vacation_days_used'),
         );
     }
 

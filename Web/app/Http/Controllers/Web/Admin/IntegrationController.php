@@ -6,6 +6,7 @@ use App\Domain\Integrations\People\PeopleIncidenceReceiver;
 use App\Domain\Integrations\People\PeopleIncidenceSource;
 use App\Domain\Integrations\People\PeopleStructureSource;
 use App\Domain\Integrations\People\PeopleStructureSynchronizer;
+use App\Domain\Integrations\People\PersonnelApiConfig;
 use App\Models\IntegrationRun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,15 +15,16 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Estado de la integración con Mr. Lana People y sincronización manual
- * autorizada (`integrations.sync`). Sin credenciales: «Sin configurar».
+ * API de personal (contrato de People, configurable por organización) y
+ * sincronización manual autorizada (`integrations.sync`). Sin credenciales:
+ * «Sin configurar». El token nunca se envía al navegador.
  *
  * Muestra las ejecuciones de estructura y bajas, colaboradores y la recepción
- * de incidencias, permisos y vacaciones aprobados en People.
+ * de incidencias, permisos y vacaciones aprobados.
  */
 class IntegrationController extends AdminController
 {
-    /** Orígenes de `integration_runs` que pertenecen a People. */
+    /** Orígenes de `integration_runs` de la API de personal (y archivo). */
     private const SOURCES = [
         PeopleStructureSynchronizer::RUN_SOURCE,
         PeopleIncidenceReceiver::RUN_SOURCE,
@@ -30,7 +32,7 @@ class IntegrationController extends AdminController
         'csv',
     ];
 
-    public function index(Request $request, PeopleStructureSource $source, PeopleIncidenceSource $incidenceSource, PeopleIncidenceReceiver $incidences): Response
+    public function index(Request $request, PeopleStructureSource $source, PeopleIncidenceSource $incidenceSource, PeopleIncidenceReceiver $incidences, PersonnelApiConfig $config): Response
     {
         $runs = IntegrationRun::query()->with('startedBy:id,name')->whereIn('source', self::SOURCES)
             ->latest('started_at')->limit(20)->get()
@@ -55,12 +57,42 @@ class IntegrationController extends AdminController
                 'configured' => $source->isConfigured(),
                 'last_success_at' => $lastSuccess ? Carbon::parse($lastSuccess)->toIso8601String() : null,
             ],
+            'personnel_api' => $config->status(),
             'people_incidences' => $incidences->status($incidenceSource),
             'runs' => $runs,
             'can' => ['sync' => $request->user()?->can('integrations.sync') ?? false],
             // Pestaña «Sistemas conectados» (API de integración); null sin `api_clients.view`.
             'api_clients' => app(IntegrationClientController::class)->props($request),
         ]);
+    }
+
+    /**
+     * Guarda URL, token (cifrado; vacío = conservar el actual) e interruptor.
+     */
+    public function saveApi(Request $request, PersonnelApiConfig $config): RedirectResponse
+    {
+        $hasToken = $config->connection()?->token !== null;
+        $data = $request->validate([
+            'base_url' => ['required', 'string', 'max:500', 'url:http,https'],
+            'token' => [$hasToken ? 'nullable' : 'required', 'string', 'max:2000'],
+            'is_active' => ['required', 'boolean'],
+        ], [], ['base_url' => 'URL base', 'token' => 'token', 'is_active' => 'activa']);
+
+        $config->save($this->actor($request), $data['base_url'], $data['token'] ?? null, (bool) $data['is_active']);
+        $this->toast('API de personal guardada.');
+
+        return back();
+    }
+
+    /**
+     * Prueba de conexión: GET {url}/employees?page=1 con tiempo de espera corto.
+     */
+    public function testApi(Request $request, PersonnelApiConfig $config): RedirectResponse
+    {
+        $result = $config->test($this->actor($request));
+        $this->toast($result['ok'] ? 'Conexión correcta: '.$result['message'] : 'Sin conexión: '.$result['message'], $result['ok'] ? 'success' : 'error');
+
+        return back();
     }
 
     public function sync(Request $request, PeopleStructureSource $source, PeopleStructureSynchronizer $synchronizer): RedirectResponse
@@ -70,7 +102,7 @@ class IntegrationController extends AdminController
 
         $stats = $run->stats ?? [];
         $message = match ($run->status) {
-            'failed' => $source->isConfigured() ? 'No se pudo sincronizar con People. Revisa el detalle.' : 'People sin configurar.',
+            'failed' => $source->isConfigured() ? 'No se pudo sincronizar con la API de personal. Revisa el detalle.' : 'API de personal sin configurar.',
             'simulated' => 'Simulación lista: no se guardó ningún cambio.',
             'partial' => sprintf('Sincronizado con %d error(es). Revisa el detalle.', $stats['errors'] ?? 0),
             default => 'Sincronización completa.',

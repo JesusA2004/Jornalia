@@ -138,7 +138,7 @@ const personal = computed<KeyValueItem[]>(() => [
         ? [
               {
                   key: 'external',
-                  label: 'Vínculo People',
+                  label: 'Vínculo API',
                   value: props.employee.external_id,
                   mono: true,
               },

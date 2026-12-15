@@ -62,6 +62,7 @@ Corresponde al commit `f26d36f`; no refleja los cambios de la fase 1.
 | Firma electrónica encadenada (NIP o biometría), convenio y aviso | Sí | `Rectifications/SignaturesTest`, `Api/ContractTest`, `Mobile signatureFlow.test`, `documentsGate.test` | Fase 1: OK | Textos del convenio y del aviso los publica RH/Jurídico |
 | Incidencias: catálogo cerrado, evidencia y autorización por tipo, cancelación con motivo | Sí | `Rectifications/IncidencesTest`, `Web/Admin/SettingsTest` | Fase 1: OK | Leyenda común no aplicada en la pantalla |
 | Recepción de incidencias de People | Sí (sin conexión productiva) | `IncidencesTest` (fuente en memoria) | Fase 1: OK | Credenciales y contrato de People |
+| API de personal genérica (contrato de People) configurable por organización: URL, token cifrado, probar conexión; antigüedad reconocida y saldo inicial de vacaciones idempotente | Sí (sin conexión productiva) | `PersonnelApiTest` 6/6 (Http::fake) + 65 relacionadas | 15-dic: OK | Capturar URL y token reales en Integraciones |
 | Vacaciones (LFT art. 76); en la web es una pestaña de Incidencias | Sí | `Api/RequestsTest`, `ApprovalsTest` | 17-nov: OK | — |
 | Roles mínimos, separación de funciones, autoridad laboral con vigencia, revisión trimestral | Sí | `Web/Admin/RolesAndAccessTest`, `UsersAndImportTest` | Fase 1: OK | — |
 | Doble factor obligatorio para roles administrativos | Sí | `Web/Admin/TwoFactorRequiredTest` | Fase 1: OK | — |
@@ -85,7 +86,7 @@ Corresponde al commit `f26d36f`; no refleja los cambios de la fase 1.
 - **EAS, Google Play y App Store**: cuentas para builds firmados y publicación.
 - **Servidor de producción** (Ubuntu + Nginx + PHP 8.4-FPM + MariaDB), workers (Supervisor) y cron del scheduler.
 - **Claves de integridad** custodiadas fuera del servidor y almacenamiento WORM para las anclas.
-- **Mr. Lana People**: URL, token y contrato.
+- **API de personal** (Mr. Lana People u otra con el mismo contrato): URL y token, capturables en Integraciones (`docs/api/API_PERSONAL_EXTERNA.md`).
 
 ## Requiere revisión jurídica
 

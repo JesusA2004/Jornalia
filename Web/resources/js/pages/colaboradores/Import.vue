@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router, useForm } from '@inertiajs/vue3';
 import {
+    CalendarDays,
     CheckCircle2,
     CloudDownload,
     Download,
@@ -34,14 +35,18 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import type { DataTableColumn, HelpStep } from '@/types';
 import { CONFLICT_LABELS, RUN_STATUS } from './lib';
-import type { EmployeeImportProps, ImportConflict } from './types';
+import type {
+    EmployeeImportProps,
+    ImportConflict,
+    VacationDetail,
+} from './types';
 
 defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Personal' },
             { title: 'Colaboradores', href: '/colaboradores' },
-            { title: 'Cargar desde People' },
+            { title: 'Cargar desde API' },
         ],
     },
 });
@@ -77,7 +82,7 @@ function upload(): void {
     });
 }
 
-/** Vista previa (no guarda nada) y confirmación de la carga desde People. */
+/** Vista previa (no guarda nada) y confirmación de la carga desde la API. */
 function load(step: 'preview' | 'apply'): void {
     router.post(
         step === 'preview'
@@ -112,18 +117,28 @@ const conflictColumns = computed<DataTableColumn<ImportConflict>[]>(() => [
     { key: 'message', label: 'Detalle', mobile: 'full' },
 ]);
 
+const vacationRows = computed<VacationDetail[]>(
+    () => props.run?.stats.vacation_details ?? [],
+);
+
+const vacationColumns: DataTableColumn<VacationDetail>[] = [
+    { key: 'employee_number', label: 'Número', class: 'w-32', mobile: 'title' },
+    { key: 'name', label: 'Nombre' },
+    { key: 'seniority_starts_on', label: 'Antigüedad desde', class: 'w-40' },
+    { key: 'vacation_days_used', label: 'Días ya disfrutados', class: 'w-40' },
+];
+
 const runStatus = (status: string) =>
     RUN_STATUS[status] ?? { label: status, tone: 'neutral' as const };
 
 const sourceLabel = (source: string) =>
-    ({ csv: 'Archivo CSV', people_api: 'People', people_load: 'People' })[
-        source
-    ] ?? source;
+    ({ csv: 'Archivo', people_api: 'API', people_load: 'API' })[source] ??
+    source;
 
 const help: HelpStep[] = [
     {
         title: 'Vista previa',
-        text: 'Lee People sin guardar: altas, actualizaciones, bajas y errores por registro.',
+        text: 'Lee la API de personal sin guardar: altas, actualizaciones, bajas y errores por registro.',
         icon: Eye,
     },
     {
@@ -133,12 +148,17 @@ const help: HelpStep[] = [
     },
     {
         title: 'Catálogos',
-        text: 'Sucursal, departamento, subdepartamento, área, puesto y grupo se toman de People.',
+        text: 'Sucursal, departamento, subdepartamento, área, puesto y grupo se toman de la API.',
         icon: CloudDownload,
     },
     {
-        title: 'Archivo CSV',
-        text: 'Alternativa con el archivo exportado de People. Simula primero; los duplicados nunca se sobrescriben.',
+        title: 'Vacaciones',
+        text: 'Se calculan solas por antigüedad (LFT). Si la fuente trae fecha_antiguedad o vacaciones_disfrutadas, la vista previa las muestra y se registran como saldo inicial sin duplicar.',
+        icon: CalendarDays,
+    },
+    {
+        title: 'Archivo',
+        text: 'Alternativa con Excel o CSV. Simula primero; los duplicados nunca se sobrescriben.',
         icon: FileSpreadsheet,
     },
 ];
@@ -146,18 +166,18 @@ const help: HelpStep[] = [
 
 <template>
     <PageHeader
-        title="Cargar desde People"
+        title="Cargar desde API"
         description="Carga inicial y altas y bajas, con vista previa antes de confirmar."
         :icon="History"
         :back-href="EmployeeController.index.url()"
         back-label="Colaboradores"
         :help="help"
-        help-title="Cargar desde People"
+        help-title="Cargar desde API"
     />
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <SectionCard
-            title="MR LANA People"
+            title="API de personal"
             description="Plantilla activa, altas y bajas."
             :icon="CloudDownload"
             divided
@@ -172,7 +192,7 @@ const help: HelpStep[] = [
                         Vista previa
                     </p>
                     <p class="text-sm text-muted-foreground">
-                        Lee People sin guardar cambios.
+                        Lee la API sin guardar cambios.
                     </p>
                     <Button
                         variant="outline"
@@ -215,8 +235,8 @@ const help: HelpStep[] = [
                 v-else
                 size="sm"
                 :icon="CloudDownload"
-                title="People no está configurado"
-                description="Requiere URL y token del servicio. Mientras tanto, usa el archivo CSV exportado de People."
+                title="API sin configurar"
+                description="Configúrala en Integraciones. Mientras tanto, usa un archivo."
             />
         </SectionCard>
 
@@ -275,7 +295,11 @@ const help: HelpStep[] = [
                 </form>
             </SectionCard>
 
-            <SectionCard title="Columnas de la plantilla" padding="sm" variant="muted">
+            <SectionCard
+                title="Columnas de la plantilla"
+                padding="sm"
+                variant="muted"
+            >
                 <div class="flex flex-wrap gap-1.5">
                     <Badge
                         v-for="c in columns"
@@ -392,6 +416,24 @@ const help: HelpStep[] = [
                 />
             </div>
         </SectionCard>
+
+        <DataTable
+            v-if="vacationRows.length"
+            :rows="vacationRows"
+            :columns="vacationColumns"
+            :row-key="(row) => `${row.employee_number}-${row.service_year}`"
+            :server="false"
+            caption="Antigüedad y vacaciones recibidas"
+        >
+            <template #cell-seniority_starts_on="{ row }">
+                <span class="numeric">{{
+                    row.seniority_starts_on ?? '—'
+                }}</span>
+            </template>
+            <template #cell-vacation_days_used="{ row }">
+                <span class="numeric">{{ row.vacation_days_used ?? '—' }}</span>
+            </template>
+        </DataTable>
 
         <DataTable
             v-if="run.conflicts.length"

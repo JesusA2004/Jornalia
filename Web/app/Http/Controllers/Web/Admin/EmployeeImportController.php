@@ -21,8 +21,8 @@ use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * «Cargar desde People»: carga inicial y altas y bajas con vista previa
- * (PeopleLoader). El archivo CSV exportado de People queda como alternativa.
+ * «Cargar desde API»: carga inicial y altas y bajas con vista previa
+ * (PeopleLoader). El archivo CSV/XLSX queda como alternativa.
  */
 class EmployeeImportController extends AdminController
 {
@@ -61,7 +61,7 @@ class EmployeeImportController extends AdminController
         $headers = array_map(fn ($a) => $a[0], CsvPeopleSource::ALIASES);
 
         $path = tempnam(sys_get_temp_dir(), 'plantilla_colaboradores_').'.xlsx';
-        $writer = new Writer();
+        $writer = new Writer;
         $writer->openToFile($path);
         $writer->addRow(Row::fromValues($headers));
         $writer->close();
@@ -96,7 +96,7 @@ class EmployeeImportController extends AdminController
     }
 
     /**
-     * Vista previa de la carga desde People: nada se guarda salvo la corrida simulada.
+     * Vista previa de la carga desde la API: nada se guarda salvo la corrida simulada.
      */
     public function peoplePreview(Request $request, PeopleLoader $loader, HttpPeopleStructureSource $structure, HttpPeopleSource $people): RedirectResponse
     {
@@ -108,7 +108,7 @@ class EmployeeImportController extends AdminController
     }
 
     /**
-     * Confirma la carga desde People (altas, actualizaciones y bajas).
+     * Confirma la carga desde la API (altas, actualizaciones y bajas).
      */
     public function peopleApply(Request $request, PeopleLoader $loader, HttpPeopleStructureSource $structure, HttpPeopleSource $people): RedirectResponse
     {
@@ -131,7 +131,7 @@ class EmployeeImportController extends AdminController
         $s = $run->stats ?? [];
         $summary = sprintf('%d altas, %d actualizados, %d bajas', $s['created'] ?? 0, $s['updated'] ?? 0, $s['terminated'] ?? 0);
         match ($run->status) {
-            'failed' => $this->toast('No se pudo leer People: '.($run->conflicts[0]['message'] ?? 'error desconocido'), 'error'),
+            'failed' => $this->toast('No se pudo leer la API: '.($run->conflicts[0]['message'] ?? 'error desconocido'), 'error'),
             'simulated' => $this->toast("Vista previa: {$summary}; ".($s['conflicts'] ?? 0).' con error.', 'info'),
             'partial' => $this->toast("Carga aplicada con errores: {$summary}; ".($s['conflicts'] ?? 0).' por revisar.', 'warning'),
             default => $this->toast("Carga aplicada: {$summary}."),
@@ -142,7 +142,7 @@ class EmployeeImportController extends AdminController
     {
         $this->authorize('import', Employee::class);
         if (! $people->isAvailable()) {
-            $this->toast('La integración con People no está configurada.', 'warning');
+            $this->toast('La API de personal no está configurada.', 'warning');
 
             return back();
         }

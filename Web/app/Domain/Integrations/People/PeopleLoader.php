@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * «Cargar desde People» (ficha 03 de RH): carga inicial de la plantilla activa y
+ * «Cargar desde API» (ficha 03 de RH): carga inicial de la plantilla activa y
  * actualización de altas y bajas, con vista previa antes de confirmar.
  *
  * Orden: catálogos (sucursales, departamentos, áreas, grupos, puestos) y bajas
@@ -52,7 +52,7 @@ final class PeopleLoader
 
         if (! $this->isConfigured($structureSource, $peopleSource)) {
             return $this->record($by, $startedAt, 'failed', $dryRun, [], [
-                ['line' => null, 'entity' => 'source', 'employee_number' => null, 'external_id' => null, 'name' => null, 'type' => 'source_error', 'message' => 'La integración con People no está configurada (PEOPLE_API_URL / PEOPLE_API_TOKEN).'],
+                ['line' => null, 'entity' => 'source', 'employee_number' => null, 'external_id' => null, 'name' => null, 'type' => 'source_error', 'message' => 'La API de personal no está configurada.'],
             ]);
         }
 
@@ -88,6 +88,8 @@ final class PeopleLoader
             'catalogs_created' => (int) ($structureStats['created'] ?? 0),
             'catalogs_updated' => (int) ($structureStats['updated'] ?? 0) + (int) ($structureStats['linked'] ?? 0),
             'conflicts' => 0,
+            'seniority_set' => (int) ($peopleStats['seniority_set'] ?? 0),
+            'vacation_balances' => (int) ($peopleStats['vacation_balances'] ?? 0),
         ];
 
         $issues = [];
@@ -114,20 +116,21 @@ final class PeopleLoader
             default => 'completed',
         };
 
-        return $this->record($by, $startedAt, $status, $dryRun, $stats, $issues);
+        return $this->record($by, $startedAt, $status, $dryRun, $stats, $issues, (array) ($peopleStats['vacation_details'] ?? []));
     }
 
     /**
      * @param  array<string, int>  $stats
      * @param  list<array<string, mixed>>  $issues
+     * @param  array<int, mixed>  $details  antigüedad y saldos iniciales de vacaciones recibidos
      */
-    private function record(User $by, mixed $startedAt, string $status, bool $dryRun, array $stats, array $issues): IntegrationRun
+    private function record(User $by, mixed $startedAt, string $status, bool $dryRun, array $stats, array $issues, array $details = []): IntegrationRun
     {
         $run = IntegrationRun::query()->create([
             'source' => self::RUN_SOURCE,
             'kind' => 'sync',
             'status' => $status,
-            'stats' => $stats + ['dry_run' => $dryRun],
+            'stats' => $stats + ['dry_run' => $dryRun] + ($details !== [] ? ['vacation_details' => $details] : []),
             'conflicts' => array_slice($issues, 0, 500),
             'started_by' => $by->id,
             'started_at' => $startedAt,
@@ -135,7 +138,7 @@ final class PeopleLoader
         ]);
 
         $this->audit->log('employees.people_loaded', $run, sprintf(
-            '%s de carga desde People: %d altas, %d actualizados, %d bajas, %d errores',
+            '%s de carga desde la API de personal: %d altas, %d actualizados, %d bajas, %d errores',
             $dryRun ? 'Vista previa' : 'Carga',
             $stats['created'] ?? 0, $stats['updated'] ?? 0, $stats['terminated'] ?? 0, $stats['conflicts'] ?? count($issues),
         ), ['run_id' => $run->id, 'status' => $status, 'dry_run' => $dryRun] + $stats);

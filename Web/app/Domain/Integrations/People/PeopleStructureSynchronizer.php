@@ -60,7 +60,7 @@ final class PeopleStructureSynchronizer
 
         if (! $source->isConfigured()) {
             $status = 'failed';
-            $this->issue('source', null, 'not_configured', 'La integración con People no está configurada (PEOPLE_API_URL / PEOPLE_API_TOKEN).');
+            $this->issue('source', null, 'not_configured', 'La API de personal no está configurada.');
         } else {
             $since = IntegrationRun::query()->where('source', self::RUN_SOURCE)->whereIn('status', ['completed', 'partial'])
                 ->latest('started_at')->value('started_at');
@@ -103,7 +103,7 @@ final class PeopleStructureSynchronizer
         ]);
 
         $this->audit->log('integrations.people_structure_synced', $run, sprintf(
-            '%s de estructura y bajas desde People: %d creados, %d actualizados, %d bajas, %d errores',
+            '%s de estructura y bajas desde la API de personal: %d creados, %d actualizados, %d bajas, %d errores',
             $dryRun ? 'Simulación' : 'Sincronización', $this->stats['created'], $this->stats['updated'], $this->stats['terminated'], $this->stats['errors'],
         ), ['run_id' => $run->id, 'status' => $run->status] + $this->stats);
 
@@ -223,7 +223,7 @@ final class PeopleStructureSynchronizer
             }
 
             try {
-                $this->savepoint(fn () => $this->workforce->terminate($by, $employee, $endsOn, $this->str($row['reason'] ?? null, 255) ?? 'Baja registrada en People'));
+                $this->savepoint(fn () => $this->workforce->terminate($by, $employee, $endsOn, $this->str($row['reason'] ?? null, 255) ?? 'Baja registrada en la API de personal'));
                 $this->stats['terminated']++;
             } catch (ValidationException $e) {
                 $this->issue('baja', $ref, 'invalid', implode(' ', array_map(fn ($m) => is_array($m) ? implode(' ', $m) : $m, $e->errors())));
@@ -267,7 +267,7 @@ final class PeopleStructureSynchronizer
             return null;
         }
         if ($model === null && $byCode !== null && $byCode->getAttribute('external_id') !== null) {
-            $this->issue($label, $externalId, 'duplicate', "La clave «{$code}» ya está vinculada a otro identificador de People.");
+            $this->issue($label, $externalId, 'duplicate', "La clave «{$code}» ya está vinculada a otro identificador externo.");
 
             return null;
         }

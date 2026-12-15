@@ -17,7 +17,7 @@ final class PermissionCatalog
         'vacations' => ['label' => 'Vacaciones', 'actions' => ['view' => 'Ver', 'create' => 'Registrar', 'approve' => 'Aprobar o rechazar', 'adjust' => 'Ajustar saldos']],
         'overtime' => ['label' => 'Horas extraordinarias', 'actions' => ['view' => 'Ver', 'approve' => 'Autorizar']],
         'calendar' => ['label' => 'Calendario', 'actions' => ['view' => 'Ver']],
-        'employees' => ['label' => 'Colaboradores', 'actions' => ['view' => 'Ver', 'create' => 'Dar de alta', 'update' => 'Editar', 'terminate' => 'Dar de baja', 'view_sensitive' => 'Ver identificadores oficiales', 'import' => 'Cargar desde People', 'bulk_update' => 'Edición en grupo']],
+        'employees' => ['label' => 'Colaboradores', 'actions' => ['view' => 'Ver', 'create' => 'Dar de alta', 'update' => 'Editar', 'terminate' => 'Dar de baja', 'view_sensitive' => 'Ver identificadores oficiales', 'import' => 'Cargar desde API o archivo', 'bulk_update' => 'Edición en grupo']],
         'schedules' => ['label' => 'Horarios', 'actions' => ['view' => 'Ver', 'manage' => 'Administrar', 'assign' => 'Asignar', 'approve_changes' => 'Autorizar cambios de horario programados']],
         'devices' => ['label' => 'Dispositivos', 'actions' => ['view' => 'Ver', 'approve' => 'Autorizar', 'revoke' => 'Revocar', 'kiosk' => 'Administrar kioscos de sucursal']],
         'reports' => ['label' => 'Reportes', 'actions' => ['view' => 'Ver', 'export' => 'Exportar', 'signed_sheets' => 'Registrar listas semanales firmadas']],
@@ -28,7 +28,7 @@ final class PermissionCatalog
         'organization' => ['label' => 'Organización', 'actions' => ['view' => 'Ver estructura', 'manage' => 'Administrar estructura']],
         'users' => ['label' => 'Usuarios y roles', 'actions' => ['view' => 'Ver', 'manage' => 'Administrar usuarios', 'roles' => 'Administrar roles']],
         'settings' => ['label' => 'Configuración', 'actions' => ['view' => 'Ver', 'manage' => 'Administrar políticas', 'legal' => 'Consultar normativa', 'legal_manage' => 'Editar y verificar normativa (RH)', 'incidences' => 'Catálogo de incidencias (RH)', 'documents' => 'Publicar documentos']],
-        'integrations' => ['label' => 'Integraciones', 'actions' => ['view' => 'Ver estado de People', 'sync' => 'Sincronizar con People']],
+        'integrations' => ['label' => 'Integraciones', 'actions' => ['view' => 'Ver integraciones', 'sync' => 'Configurar y sincronizar la API de personal']],
         'api_clients' => ['label' => 'Sistemas conectados (API)', 'actions' => ['view' => 'Ver sistemas conectados', 'manage' => 'Dar de alta, rotar y revocar tokens']],
     ];
 

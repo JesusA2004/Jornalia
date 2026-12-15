@@ -112,7 +112,7 @@ final class PeopleIncidenceReceiver
             'started_at' => $startedAt,
             'finished_at' => now(),
         ]);
-        $this->audit->log('integration.people_incidences', $run, "Incidencias de People: {$this->stats['created']} nuevas, {$this->stats['errors']} con error", $this->stats);
+        $this->audit->log('integration.people_incidences', $run, "Incidencias de la API de personal: {$this->stats['created']} nuevas, {$this->stats['errors']} con error", $this->stats);
 
         return $run;
     }
@@ -135,9 +135,9 @@ final class PeopleIncidenceReceiver
         if ($existing !== null) {
             if ($cancelled && $existing->status !== ApprovalStatus::Cancelled) {
                 $existing->forceFill(['status' => ApprovalStatus::Cancelled, 'external_synced_at' => now()]
-                    + ($existing instanceof Incidence ? ['cancelled_at' => now(), 'cancellation_reason' => 'Cancelada en Mr. Lana People'] : ['review_comment' => 'Cancelada en Mr. Lana People']))->save();
+                    + ($existing instanceof Incidence ? ['cancelled_at' => now(), 'cancellation_reason' => 'Cancelada en la API de personal'] : ['review_comment' => 'Cancelada en la API de personal']))->save();
                 $this->recompute($existing);
-                $this->audit->log('people.cancelled', $existing, 'Cancelada en Mr. Lana People');
+                $this->audit->log('people.cancelled', $existing, 'Cancelada en la API de personal');
                 $this->stats['cancelled']++;
             } else {
                 $existing->forceFill(['external_synced_at' => now()])->save();
@@ -166,7 +166,7 @@ final class PeopleIncidenceReceiver
         }
 
         $this->recompute($created);
-        $this->audit->log('people.received', $created, 'Recibida de Mr. Lana People (autorizada)', ['external_id' => $externalId]);
+        $this->audit->log('people.received', $created, 'Recibida de la API de personal (autorizada)', ['external_id' => $externalId]);
         $this->stats['created']++;
     }
 
@@ -200,7 +200,7 @@ final class PeopleIncidenceReceiver
             'external_synced_at' => now(),
             'status' => ApprovalStatus::Approved,
             'reviewed_at' => now(),
-            'review_comment' => 'Autorizada en Mr. Lana People',
+            'review_comment' => 'Autorizada en la API de personal',
         ]);
     }
 
@@ -220,13 +220,13 @@ final class PeopleIncidenceReceiver
             'starts_on' => $from->toDateString(),
             'ends_on' => $to->toDateString(),
             'days' => max(1, $this->vacations->countWorkingDays($employee, $from, $to)),
-            'comment' => isset($row['reason']) ? (string) $row['reason'] : 'Autorizada en Mr. Lana People',
+            'comment' => isset($row['reason']) ? (string) $row['reason'] : 'Autorizada en la API de personal',
             'external_source' => self::EXTERNAL_SOURCE,
             'external_id' => $externalId,
             'external_synced_at' => now(),
             'status' => ApprovalStatus::Approved,
             'reviewed_at' => now(),
-            'review_comment' => 'Autorizada en Mr. Lana People',
+            'review_comment' => 'Autorizada en la API de personal',
         ]);
     }
 

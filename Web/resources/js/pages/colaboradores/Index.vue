@@ -131,8 +131,8 @@ const help: HelpStep[] = [
         icon: Users,
     },
     {
-        title: 'Cargar desde People',
-        text: 'Carga inicial y altas y bajas. Primero revisa la vista previa y los errores; después confirma.',
+        title: 'Cargar desde API',
+        text: 'Carga inicial y altas y bajas desde la API de personal o un archivo. Primero revisa la vista previa y los errores; después confirma.',
         icon: History,
     },
     {
@@ -170,7 +170,7 @@ const help: HelpStep[] = [
             <Button v-if="can.import" variant="outline" as-child>
                 <Link :href="EmployeeImportController.create.url()">
                     <History aria-hidden="true" />
-                    Cargar desde People
+                    Cargar desde API
                 </Link>
             </Button>
             <Button v-if="can.create" as-child>
@@ -242,7 +242,7 @@ const help: HelpStep[] = [
             :empty-description="
                 isFiltered
                     ? 'Ajusta o limpia los filtros.'
-                    : 'Da de alta al primero o cárgalos desde People.'
+                    : 'Da de alta al primero o cárgalos desde la API.'
             "
         >
             <template #toolbar>
@@ -387,13 +387,13 @@ const help: HelpStep[] = [
                     :icon="Users"
                     tone="brand"
                     title="Aún no hay colaboradores"
-                    description="Da de alta al primero o cárgalos desde People."
+                    description="Da de alta al primero o cárgalos desde la API."
                 >
                     <template #actions>
                         <Button v-if="can.import" variant="outline" as-child>
                             <Link :href="EmployeeImportController.create.url()">
                                 <History aria-hidden="true" />
-                                Cargar desde People
+                                Cargar desde API
                             </Link>
                         </Button>
                         <Button v-if="can.create" as-child>

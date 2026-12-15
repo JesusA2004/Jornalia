@@ -343,7 +343,7 @@ final class IncidenceController extends Controller
             'source' => $i->source,
             'source_label' => match ($i->source) {
                 'manager' => 'Registrada por responsable',
-                'people' => 'Mr. Lana People',
+                'people' => 'API de personal',
                 'system' => 'Generada por el sistema',
                 default => 'Solicitada por colaborador',
             },

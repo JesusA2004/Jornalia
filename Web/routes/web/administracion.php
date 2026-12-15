@@ -129,10 +129,12 @@ Route::prefix('organizacion')->name('organizacion.')->group(function () {
     });
 });
 
-// ── Integraciones (Mr. Lana People) ─────────────────────────────────────────
+// ── Integraciones (API de personal y sistemas conectados) ───────────────────
 Route::prefix('integraciones')->name('integraciones.')->group(function () {
     Route::get('/', [IntegrationController::class, 'index'])->middleware('can:integrations.view')->name('index');
     Route::post('people/sincronizar', [IntegrationController::class, 'sync'])->middleware(['can:integrations.sync', 'throttle:6,1'])->name('people.sync');
+    Route::put('api-personal', [IntegrationController::class, 'saveApi'])->middleware(['can:integrations.sync', 'throttle:20,1'])->name('personnel-api.save');
+    Route::post('api-personal/probar', [IntegrationController::class, 'testApi'])->middleware(['can:integrations.sync', 'throttle:10,1'])->name('personnel-api.test');
 
     // Sistemas conectados (API de integración): tokens por sistema, sin borrado físico.
     Route::middleware(['can:api_clients.manage', 'throttle:30,1'])->prefix('sistemas')->name('clients.')->group(function () {

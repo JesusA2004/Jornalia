@@ -22,6 +22,8 @@ final class CsvPeopleSource implements PeopleSource
         'rfc' => ['rfc'],
         'nss' => ['nss', 'numero_seguridad_social'],
         'starts_on' => ['fecha_ingreso', 'fecha_alta', 'starts_on', 'hired_on'],
+        'seniority_starts_on' => ['fecha_antiguedad', 'antiguedad', 'seniority_starts_on'],
+        'vacation_days_used' => ['vacaciones_disfrutadas', 'dias_vacaciones_disfrutados', 'vacation_days_used'],
         'branch_code' => ['sucursal', 'clave_sucursal', 'branch_code', 'branch'],
         'department_code' => ['departamento', 'clave_departamento', 'department_code', 'department'],
         'position_code' => ['puesto', 'clave_puesto', 'position_code', 'position'],

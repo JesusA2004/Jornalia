@@ -114,8 +114,8 @@ const help: HelpStep[] = [
         icon: Workflow,
     },
     {
-        title: 'Mr. Lana People',
-        text: 'Las incidencias aprobadas en People llegan solas; no se capturan dos veces.',
+        title: 'API de personal',
+        text: 'Las incidencias aprobadas en el sistema de personal llegan solas; no se capturan dos veces.',
         icon: RefreshCcw,
     },
     {
