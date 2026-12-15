@@ -45,17 +45,22 @@ final class PolicyResolver
     }
 
     /**
+     * Geocercas contra las que se valida la entrada y la salida: las de la sucursal
+     * asignada (Organización › Geocercas por sucursal); si la sucursal no tiene, las
+     * de la política.
+     *
      * @return Collection<int, Geofence>
      */
     public function geofences(AttendancePolicy $policy, ?EmploymentAssignment $assignment): Collection
     {
-        $fences = $policy->exists ? $policy->geofences->where('active', true)->values() : collect();
-
-        if ($fences->isEmpty() && $assignment?->branch_id) {
+        if ($assignment?->branch_id) {
             $fences = Geofence::query()->where('branch_id', $assignment->branch_id)->where('active', true)->get();
+            if ($fences->isNotEmpty()) {
+                return $fences;
+            }
         }
 
-        return $fences;
+        return $policy->exists ? $policy->geofences->where('active', true)->values() : collect();
     }
 
     /**

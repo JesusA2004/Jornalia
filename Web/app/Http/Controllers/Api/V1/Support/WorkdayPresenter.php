@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Support;
 
+use App\Domain\Attendance\DailyPunchLimit;
 use App\Domain\Attendance\EffectiveTimeline;
 use App\Domain\Attendance\PolicyResolver;
 use App\Domain\Attendance\WorkdayCalculator;
@@ -36,6 +37,7 @@ final class WorkdayPresenter
         private readonly EffectiveTimeline $timeline,
         private readonly PolicyResolver $policies,
         private readonly LegalFramework $law,
+        private readonly DailyPunchLimit $limit,
     ) {}
 
     public function timezone(Employee $employee): string
@@ -80,6 +82,8 @@ final class WorkdayPresenter
         $shift = $this->schedules->shiftFor($employee, $date);
         $isToday = $date === $this->today($employee);
         $next = $isToday ? $this->nextExpected($employee) : null;
+        // Máximo 4 marcajes por jornada: lo que aún puede registrarse (el primero es el sugerido).
+        $allowed = $isToday ? $this->limit->allowedNext($employee, CarbonImmutable::now('UTC')) : [];
 
         $punches = PunchQuery::forEmployee($employee->id)
             ->whereDate('local_date', $date)
@@ -99,7 +103,8 @@ final class WorkdayPresenter
             'status' => self::contractStatus($summary->status, $isToday, $next),
             'shift' => $shift?->toArray(),
             'punches' => $this->punches($punches),
-            'next_expected' => $next?->value,
+            'next_expected' => $allowed === [] ? null : $next?->value,
+            'allowed_types' => array_map(fn (PunchType $t) => $t->value, $allowed),
             'worked_minutes' => (int) $summary->worked_minutes,
             'break_minutes' => (int) $summary->break_minutes,
             'late_minutes' => (int) $summary->late_minutes,

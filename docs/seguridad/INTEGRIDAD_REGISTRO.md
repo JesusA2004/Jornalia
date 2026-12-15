@@ -15,7 +15,7 @@ Modelo de amenazas y controles técnicos. Operación del módulo Cumplimiento (a
 | Repetición de una petición de marcaje (replay) | Nonce de un solo uso (120 s) + idempotencia por `client_uuid` | Rechazado o devuelto como duplicado |
 | App falsifica `biometric_success=true` | La API exige firma HMAC con el secreto del dispositivo, que el SO sólo libera tras autenticación | Sin firma válida no hay marcaje |
 | Un compañero marca por otro | Vínculo uno a uno colaborador–teléfono; teléfono nuevo pendiente hasta que RH lo autoriza; en kiosco, número de empleado + NIP (bloqueo tras 5 intentos) y verificación facial opcional | Rechazado o queda como omisión |
-| Reloj del teléfono alterado | Hora oficial = recepción en servidor; alerta `clock_skew` si la diferencia supera 10 min | Alertado, nunca corregido en silencio |
+| Reloj del teléfono alterado | En línea, hora oficial = recepción; sin conexión sólo se reconoce la del dispositivo si es coherente y firmada (`OfficialTimeResolver`), si no `time_under_review`; alerta `clock_skew` si la diferencia supera 10 min | Alertado, nunca corregido en silencio |
 | Ubicación simulada o teléfono con root | Señales del SO (`mock_location`, `rooted`, `jailbroken`, `emulator`) ⇒ alerta en Cumplimiento | Alertado (detección no infalible) |
 | Corrección sin conformidad del colaborador | Rectificación aplicada sólo con `ElectronicSignature` válida (sello verificado) y validación de RH | Sin firma no hay ajuste |
 | Alteración de la normativa | `legal_versions` con checksum, edición sólo por RH, historial append-only y bitácora | Detectado y trazable |

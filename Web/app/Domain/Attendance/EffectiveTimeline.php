@@ -19,12 +19,16 @@ use Carbon\CarbonImmutable;
 final class EffectiveTimeline
 {
     /**
-     * Hora efectiva de un marcaje original: la del servidor; para capturas
-     * sin conexión, la declarada por el dispositivo si no es posterior a la de
-     * recepción (en cuyo caso se usa la de servidor y se marca anomalía).
+     * Hora efectiva de un marcaje original: `official_time` (OfficialTimeResolver).
+     * Registros anteriores: la del servidor; para capturas sin conexión, la declarada
+     * por el dispositivo si no es posterior a la de recepción.
      */
     public static function punchTime(Punch $punch): CarbonImmutable
     {
+        // Hora oficial resuelta al registrar (OfficialTimeResolver). Registros previos: null.
+        if ($punch->official_time !== null) {
+            return CarbonImmutable::instance($punch->official_time);
+        }
         if ($punch->captured_offline && $punch->device_time !== null && $punch->device_time->lte($punch->server_time)) {
             return CarbonImmutable::instance($punch->device_time);
         }

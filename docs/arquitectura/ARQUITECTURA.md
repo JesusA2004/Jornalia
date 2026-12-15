@@ -154,5 +154,5 @@ Jobs en cola (`QUEUE_CONNECTION=database` por omisión): `RecomputeWorkday`, `Ge
 | Descanso no registrado no se descuenta | LFT art. 64. |
 | Tiempo extra registrado ≠ autorizado | Se conserva íntegro; la autorización es un acto aparte. |
 | Versiones legales con checksum y verificación por RH | Reproducibilidad histórica y validación institucional explícita. |
-| Hora oficial = recepción del servidor | La hora del dispositivo sólo se usa para capturas sin conexión y queda como declarada. |
+| Hora oficial = recepción del servidor | Excepción sin conexión (dic-2026): la hora del dispositivo es la oficial si el origen está aprobado, firmado y coherente (`OfficialTimeResolver`); si no, recepción con `time_under_review`. |
 | Dataset único por reporte | PDF, XLSX y CSV salen de los mismos datos y su SHA-256. |

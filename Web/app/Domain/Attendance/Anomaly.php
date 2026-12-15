@@ -21,6 +21,10 @@ enum Anomaly: string
     case MissingClockOut = 'missing_clock_out';
     case MissingClockIn = 'missing_clock_in';
     case BreakNotClosed = 'break_not_closed';
+    /** Capturado sin conexión sin la verificación facial que exige la política (se revisa al sincronizar). */
+    case FaceNotVerified = 'face_not_verified';
+    /** Sin conexión con hora no confiable: hora oficial = recepción (OfficialTimeResolver). */
+    case TimeUnderReview = 'time_under_review';
     /** Sólo histórico: la salida automática se eliminó; se conserva para leer registros previos. */
     case AutoClockOut = 'auto_clock_out';
 
@@ -40,7 +44,9 @@ enum Anomaly: string
             self::OutsideSchedule => 'Fuera del horario programado',
             self::MissingClockOut => 'Omisión de checada de salida',
             self::MissingClockIn => 'Omisión de checada de entrada',
-            self::BreakNotClosed => 'Descanso sin cerrar',
+            self::BreakNotClosed => 'Comida sin regreso',
+            self::FaceNotVerified => 'Sin verificación facial (sin conexión)',
+            self::TimeUnderReview => 'Hora por revisar',
             self::AutoClockOut => 'Generado por sistema (histórico)',
         };
     }

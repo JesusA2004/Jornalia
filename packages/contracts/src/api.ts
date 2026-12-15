@@ -45,6 +45,12 @@ export type ApiErrorCode =
     | 'challenge_used'
     | 'duplicate_punch'
     | 'invalid_sequence'
+    /**
+     * Ya hay 4 marcajes en la jornada (entrada, salida a comida, regreso de comida y
+     * salida) o ese paso ya se registró. HTTP 409; también en `POST /sync/punches`.
+     * `legacy_code = invalid_sequence`.
+     */
+    | 'punch_limit_reached'
     | 'location_required'
     | 'outside_geofence'
     | 'policy_violation'
@@ -336,6 +342,11 @@ export interface Punch {
     received_at?: IsoDateTime | null;
     /** Hora de envío/sincronización declarada por el dispositivo. */
     synced_at?: IsoDateTime | null;
+    /**
+     * Hora oficial reconocida. En línea = recepción. Sin conexión = hora del dispositivo
+     * si el evento es coherente y viene firmado; si no, recepción con `time_under_review`.
+     */
+    official_time?: IsoDateTime;
     clock_skew_seconds: number | null;
     timezone: string;
     auth_method: AuthMethod;
@@ -363,6 +374,10 @@ export type PunchAnomaly =
     | 'offline_not_allowed'
     | 'missing_clock_out'
     | 'missing_clock_in'
+    /** Capturado sin conexión sin la verificación facial que exige la política (en revisión). */
+    | 'face_not_verified'
+    /** Sin conexión con hora no confiable (firma, reloj o antigüedad): se tomó la recepción. */
+    | 'time_under_review'
     /** Sólo histórico: salida generada por la extinta salida automática. */
     | 'auto_clock_out';
 
@@ -422,6 +437,12 @@ export interface Workday {
     shift: ScheduledShift | null;
     punches: Punch[];
     next_expected: PunchType | null;
+    /**
+     * Marcajes que aún pueden registrarse hoy, en orden sugerido (el primero es el
+     * siguiente paso). Vacío: la jornada ya tiene sus 4 marcajes. Sólo en el día de hoy.
+     * Opcional para servidores anteriores.
+     */
+    allowed_types?: PunchType[];
     /** Minutos de presencia registrada (entrada→salida menos descansos registrados). */
     worked_minutes: number;
     break_minutes: number;

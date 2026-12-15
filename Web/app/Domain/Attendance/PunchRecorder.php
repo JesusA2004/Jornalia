@@ -2,6 +2,7 @@
 
 namespace App\Domain\Attendance;
 
+use App\Domain\Audit\AuditLogger;
 use App\Domain\Scheduling\ScheduleResolver;
 use App\Domain\Signatures\PunchDocumentsGate;
 use App\Domain\Signatures\RegistrationDocuments;
@@ -10,6 +11,7 @@ use App\Enums\DeviceStatus;
 use App\Enums\LocationMode;
 use App\Enums\PunchSource;
 use App\Enums\PunchStatus;
+use App\Enums\PunchType;
 use App\Events\PunchRecorded;
 use App\Models\AttendancePolicy;
 use App\Models\Device;
@@ -37,11 +39,20 @@ use Throwable;
  *  - Una firma inválida siempre se rechaza (no hay prueba de origen).
  *  - Convenio de registro o aviso de privacidad pendientes: en línea se rechaza
  *    (`documents_pending`); sin conexión se acepta y se alerta a RH (PunchDocumentsGate).
+ *  - Cuatro marcajes por jornada (DailyPunchLimit): el 5.º se rechaza en todos los
+ *    canales, también desde la cola sin conexión (queda en la bitácora de auditoría).
+ *  - Geocerca (sólo entrada y salida): fuera de ella NO se bloquea; se marca con la
+ *    distancia y se avisa a quien tenga `alerts.geofence` (GeofenceAlerts).
+ *  - Verificación facial obligatoria sin conexión: se acepta en revisión con
+ *    `face_not_verified` y queda auditado; en línea se sigue exigiendo.
  */
 final class PunchRecorder
 {
     /** Anomalías que obligan a revisión humana. */
-    private const REVIEW_ANOMALIES = ['clock_skew', 'late_sync', 'mocked_location', 'outside_geofence', 'out_of_sequence', 'offline_not_allowed'];
+    private const REVIEW_ANOMALIES = ['clock_skew', 'late_sync', 'mocked_location', 'outside_geofence', 'out_of_sequence', 'offline_not_allowed', 'face_not_verified', OfficialTimeResolver::ANOMALY];
+
+    /** Tipos de marcaje que se validan contra la geocerca de la sucursal. */
+    public const GEOFENCED_TYPES = [PunchType::ClockIn, PunchType::ClockOut];
 
     public function __construct(
         private readonly HashChain $chain,
@@ -51,6 +62,10 @@ final class PunchRecorder
         private readonly ScheduleResolver $schedules,
         private readonly ClockSkewMonitor $clockSkew,
         private readonly PunchDocumentsGate $documents,
+        private readonly DailyPunchLimit $limit,
+        private readonly GeofenceAlerts $geofenceAlerts,
+        private readonly AuditLogger $audit,
+        private readonly OfficialTimeResolver $officialTime,
     ) {}
 
     /**
@@ -84,7 +99,7 @@ final class PunchRecorder
         $assignment = $employment->assignmentOn($declaredDay ?? $today);
         $policy = $this->policies->for($employee, $assignment);
 
-        $this->assertAuthentication($user, $employee, $input, $device, $policy);
+        $signatureValid = $this->assertAuthentication($user, $employee, $input, $device, $policy);
 
         // Convenio de registro y aviso de privacidad vigentes (PunchDocumentsGate). En
         // línea se rechaza; sin conexión, el marcaje capturado antes de llegar al servidor
@@ -104,24 +119,43 @@ final class PunchRecorder
         }
 
         $anomalies = [];
-        $eventTime = $now;
+        // Hora oficial (OfficialTimeResolver): en línea, la recepción; sin conexión, la del
+        // dispositivo si es coherente y viene firmada; si no, la recepción «por revisar».
+        $official = $this->officialTime->resolve(
+            employeeId: $employee->id,
+            deviceId: $device?->id,
+            capturedOffline: $input->capturedOffline,
+            occurredAt: $input->deviceTime,
+            receivedAt: $now,
+            trustedSource: $device !== null || $input->kioskId !== null,
+            signatureValid: $signatureValid,
+            maxAgeHours: (int) $policy->offline_max_hours,
+            kioskId: $input->kioskId,
+        );
+        $eventTime = $official->time;
         if ($input->capturedOffline) {
             if (! $policy->allow_offline) {
                 $anomalies[] = 'offline_not_allowed';
             }
-            if ($input->deviceTime !== null && $input->deviceTime->lte($now->addSeconds((int) $policy->max_clock_skew_seconds))) {
-                $eventTime = $input->deviceTime->min($now);
-                if ($input->deviceTime->diffInHours($now) > (int) $policy->offline_max_hours) {
-                    $anomalies[] = 'late_sync';
-                }
-            } else {
+            if ($official->underReview()) {
+                $anomalies[] = OfficialTimeResolver::ANOMALY;
+            }
+            if (in_array(OfficialTimeResolver::REASON_FUTURE, $official->reasons, true)) {
                 $anomalies[] = 'clock_skew';
+            }
+            if (in_array(OfficialTimeResolver::REASON_TOO_OLD, $official->reasons, true)) {
+                $anomalies[] = 'late_sync';
             }
         } elseif ($input->deviceTime !== null && abs($now->diffInSeconds($input->deviceTime)) > (int) $policy->max_clock_skew_seconds) {
             $anomalies[] = 'clock_skew';
         }
 
-        [$geo, $locationAnomalies] = $this->evaluateLocation($input, $policy, $assignment);
+        $faceDeferred = $this->faceDeferred($employee, $input, $policy);
+        if ($faceDeferred) {
+            $anomalies[] = 'face_not_verified';
+        }
+
+        [$geo, $locationAnomalies, $reviewLocation] = $this->evaluateLocation($input, $policy, $assignment);
         $anomalies = array_merge($anomalies, $locationAnomalies);
 
         $expected = $this->timeline->nextExpected($employee->id, $eventTime);
@@ -132,15 +166,30 @@ final class PunchRecorder
             $anomalies[] = 'out_of_sequence';
         }
 
+        $limit = $this->limit->violation($employee, $input->type, $eventTime);
+        if ($limit !== null) {
+            if ($input->capturedOffline) {
+                // El intento sin conexión no se registra como marcaje, pero queda su rastro.
+                $this->audit->log('punch.rejected_limit', $employee, 'Marcaje sin conexión rechazado: excede 4 por jornada', [
+                    'client_uuid' => $input->clientUuid,
+                    'type' => $input->type->value,
+                    'device_time' => $input->deviceTime?->utc()->format('Y-m-d\TH:i:s\Z'),
+                    'source' => $input->source->value,
+                    'reason' => $limit,
+                ], $employee->organization_id);
+            }
+            throw AttendanceException::punchLimit($limit);
+        }
+
         $tz = $this->schedules->timezoneFor($employee, $assignment);
         $localDate = $eventTime->setTimezone($tz)->toDateString();
         $anomalies = array_merge($anomalies, $this->scheduleAnomalies($employee, $localDate, $eventTime, $assignment));
 
         $anomalies = array_values(array_unique($anomalies));
-        $status = array_intersect($anomalies, self::REVIEW_ANOMALIES) !== [] ? PunchStatus::Flagged : PunchStatus::Accepted;
+        $status = $reviewLocation || array_intersect($anomalies, self::REVIEW_ANOMALIES) !== [] ? PunchStatus::Flagged : PunchStatus::Accepted;
 
         try {
-            $punch = $this->chain->transaction(function () use ($employee, $employment, $device, $user, $input, $now, $tz, $localDate, $anomalies, $status, $geo, $policy) {
+            $punch = $this->chain->transaction(function () use ($employee, $employment, $device, $user, $input, $now, $tz, $localDate, $anomalies, $status, $geo, $policy, $official, $signatureValid) {
                 $link = $this->chain->next($employee->organization_id, Punch::class);
                 $faceVerificationId = $this->consumeFaceVerification($employee, $input, $policy, $now);
 
@@ -158,15 +207,17 @@ final class PunchRecorder
                     'source' => $input->capturedOffline && $input->source !== PunchSource::Kiosk ? PunchSource::MobileOffline : $input->source,
                     'server_time' => $now,
                     'device_time' => $input->deviceTime?->utc(),
-                    // Hora oficial = recepción en servidor; se guardan también la del
-                    // dispositivo y la de sincronización (sólo al INSERT: tabla inmutable).
+                    // `server_time` = recepción; la hora oficial resuelta va en `official_time`.
+                    // Se guardan también la del dispositivo y la de sincronización (sólo al INSERT).
                     'received_at' => $now,
+                    'official_time' => $official->time,
                     'synced_at' => $input->syncedAt?->utc() ?? ($input->capturedOffline ? null : $input->deviceTime?->utc()),
                     'clock_skew_seconds' => $input->deviceTime ? (int) $input->deviceTime->diffInSeconds($now, false) : null,
                     'timezone' => $input->timezone !== '' ? $input->timezone : $tz,
                     'local_date' => $localDate,
                     'auth_method' => $input->authMethod,
-                    'signature_valid' => $device !== null,
+                    'signature_valid' => $device !== null && $signatureValid,
+                    'device_signature' => $input->signature !== null ? Str::limit($input->signature, 128, '') : null,
                     'face_verification_id' => $faceVerificationId,
                     'captured_offline' => $input->capturedOffline,
                     'status' => $status,
@@ -208,6 +259,31 @@ final class PunchRecorder
             report($e);
         }
 
+        if ($official->underReview()) {
+            try {
+                $this->officialTime->openReviewAlert($punch, $official);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        if ($faceDeferred) {
+            $this->audit->log('punch.offline_without_face', $punch, 'Marcaje sin conexión sin verificación facial en línea (en revisión)', [
+                'punch_uuid' => $punch->uuid,
+                'type' => $punch->type->value,
+                'employee_id' => $punch->employee_id,
+            ], $punch->organization_id);
+        }
+
+        if (in_array('outside_geofence', $anomalies, true)) {
+            try {
+                $this->geofenceAlerts->raise($punch, $employee);
+            } catch (Throwable $e) {
+                // El marcaje ya quedó registrado: una falla del aviso no debe perderlo.
+                report($e);
+            }
+        }
+
         PunchRecorded::dispatch($punch);
 
         return ['punch' => $punch, 'duplicate' => false];
@@ -224,7 +300,10 @@ final class PunchRecorder
             && $input->deviceTime->lte($now->addSeconds((int) $policy->max_clock_skew_seconds));
     }
 
-    private function assertAuthentication(User $user, Employee $employee, PunchInput $input, ?Device $device, AttendancePolicy $policy): void
+    /**
+     * @return bool firma del dispositivo válida (kiosco y web no firman: true)
+     */
+    private function assertAuthentication(User $user, Employee $employee, PunchInput $input, ?Device $device, AttendancePolicy $policy): bool
     {
         $allowed = (array) $policy->allowed_auth_methods;
 
@@ -236,7 +315,7 @@ final class PunchRecorder
             }
             $this->assertFaceVerification($employee, $input, $policy);
 
-            return;
+            return true;
         }
 
         if ($input->authMethod === AuthMethod::WebSession) {
@@ -244,10 +323,10 @@ final class PunchRecorder
                 throw AttendanceException::policyViolation('Tu política de asistencia no permite marcar desde el sitio web.');
             }
 
-            return;
+            return true;
         }
 
-        if (! in_array($input->authMethod->value, $allowed, true)) {
+        if (! in_array($input->authMethod->value, $allowed, true) && ! $this->offlineFaceFallback($input, $policy)) {
             throw AttendanceException::policyViolation('Método de autenticación no permitido por tu política de asistencia.');
         }
 
@@ -271,31 +350,71 @@ final class PunchRecorder
             $input->nonce,
             (string) $input->deviceUuid,
         );
-        if ($input->signature === null || ! $this->signature->verify($device, $canonical, $input->signature)) {
+        $signatureValid = $input->signature !== null && $this->signature->verify($device, $canonical, $input->signature);
+        if (! $signatureValid && ! $input->capturedOffline) {
             throw AttendanceException::invalidSignature();
         }
+        // Sin conexión con firma inválida: se registra igual (nada se descarta) con hora
+        // oficial = recepción y «hora por revisar» (OfficialTimeResolver).
 
         if (! $input->capturedOffline) {
             $this->consumeChallenge($device, (string) $input->nonce);
         }
 
         $this->assertFaceVerification($employee, $input, $policy);
+
+        return $signatureValid;
     }
 
     private function assertFaceVerification(Employee $employee, PunchInput $input, AttendancePolicy $policy): void
     {
-        if ($policy->face_verification_required) {
-            $ok = $input->faceVerificationId !== null && FaceVerification::query()
-                ->where('uuid', $input->faceVerificationId)
-                ->where('employee_id', $employee->id)
-                ->where('result', 'match')
-                ->whereNull('consumed_at')
-                ->where('expires_at', '>', now())
-                ->exists();
-            if (! $ok) {
-                throw AttendanceException::policyViolation('Se requiere una verificación facial vigente para marcar.');
+        if ($policy->face_verification_required && ! $this->faceVerified($employee, $input)) {
+            // Sin conexión la verificación facial (motor del servidor) no es posible: el
+            // marcaje firmado por el dispositivo se acepta en revisión (`face_not_verified`).
+            if ($this->canDeferFace($input)) {
+                return;
             }
+            throw AttendanceException::policyViolation('Se requiere una verificación facial vigente para marcar.');
         }
+    }
+
+    private function faceVerified(Employee $employee, PunchInput $input): bool
+    {
+        return $input->faceVerificationId !== null && FaceVerification::query()
+            ->where('uuid', $input->faceVerificationId)
+            ->where('employee_id', $employee->id)
+            ->where('result', 'match')
+            ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
+            ->exists();
+    }
+
+    /** Captura sin conexión de la app con firma del dispositivo (no kiosco ni web). */
+    private function canDeferFace(PunchInput $input): bool
+    {
+        return $input->capturedOffline
+            && in_array($input->authMethod, [AuthMethod::DeviceBiometric, AuthMethod::DeviceCredential, AuthMethod::FaceVerification], true);
+    }
+
+    private function faceDeferred(Employee $employee, PunchInput $input, AttendancePolicy $policy): bool
+    {
+        return ($policy->face_verification_required || $this->offlineFaceFallback($input, $policy))
+            && $this->canDeferFace($input)
+            && ! $this->faceVerified($employee, $input);
+    }
+
+    /**
+     * Política sólo con rostro y captura sin conexión: el teléfono no puede verificar el
+     * rostro (motor del servidor) y firma con su biometría o bloqueo; se acepta en revisión.
+     */
+    private function offlineFaceFallback(PunchInput $input, AttendancePolicy $policy): bool
+    {
+        $allowed = (array) $policy->allowed_auth_methods;
+
+        return $input->capturedOffline
+            && in_array(AuthMethod::FaceVerification->value, $allowed, true)
+            && ! in_array($input->authMethod->value, $allowed, true)
+            && in_array($input->authMethod, [AuthMethod::DeviceBiometric, AuthMethod::DeviceCredential], true);
     }
 
     /**
@@ -318,7 +437,7 @@ final class PunchRecorder
             ->where('expires_at', '>', $now)
             ->update(['consumed_at' => $now]);
 
-        if ($consumed === 0 && $policy->face_verification_required) {
+        if ($consumed === 0 && $policy->face_verification_required && ! $this->canDeferFace($input)) {
             throw AttendanceException::policyViolation('Se requiere una verificación facial vigente para marcar.');
         }
 
@@ -345,30 +464,35 @@ final class PunchRecorder
     }
 
     /**
-     * @return array{0: array{geofence_id: int|null, distance: int|null}, 1: list<string>}
+     * Ubicación y geocerca. La geocerca (la de la sucursal asignada o, si no tiene,
+     * la de la política) sólo se valida en entrada y salida: fuera de ella el marcaje
+     * NO se bloquea; se marca `outside_geofence` con la distancia y se avisa
+     * (GeofenceAlerts). La salida y el regreso de comida no se validan contra geocerca.
+     *
+     * @return array{0: array{geofence_id: int|null, distance: int|null}, 1: list<string>, 2: bool}
      */
     private function evaluateLocation(PunchInput $input, AttendancePolicy $policy, ?EmploymentAssignment $assignment): array
     {
         $geo = ['geofence_id' => null, 'distance' => null];
         $anomalies = [];
         $mode = $policy->location_mode;
+        $geofenced = in_array($input->type, self::GEOFENCED_TYPES, true);
 
         if (! $input->hasLocation()) {
             // Kiosco: equipo fijo en la sucursal autorizado por RH; su ubicación es la de la sucursal.
             if ($input->source === PunchSource::Kiosk) {
-                return [$geo, []];
+                return [$geo, [], false];
             }
-            if (in_array($mode, [LocationMode::Required, LocationMode::Geofence], true)) {
-                if (! $input->capturedOffline) {
-                    throw AttendanceException::locationRequired();
-                }
-                $anomalies[] = 'outside_geofence';
+            $required = in_array($mode, [LocationMode::Required, LocationMode::Geofence], true);
+            if ($required && ! $input->capturedOffline && ($geofenced || $mode === LocationMode::Required)) {
+                throw AttendanceException::locationRequired();
             }
             if ($mode !== LocationMode::Free) {
                 $anomalies[] = 'no_location';
             }
 
-            return [$geo, $anomalies];
+            // Entrada/salida sin conexión y sin ubicación donde la política la exige: a revisión.
+            return [$geo, $anomalies, $required && $geofenced];
         }
 
         if ($input->locationMocked === true) {
@@ -390,17 +514,14 @@ final class PunchRecorder
             $geo = ['geofence_id' => $nearest['id'], 'distance' => $nearest['distance']];
         }
 
-        if ($mode === LocationMode::Geofence) {
-            $inside = $nearest !== null && $nearest['distance'] <= $nearest['radius'] + min(100, (int) ($input->accuracyMeters ?? 0));
+        if ($geofenced && $nearest !== null && $mode !== LocationMode::Free) {
+            $inside = $nearest['distance'] <= $nearest['radius'] + min(100, (int) ($input->accuracyMeters ?? 0));
             if (! $inside) {
-                if (! $input->capturedOffline) {
-                    throw AttendanceException::outsideGeofence();
-                }
                 $anomalies[] = 'outside_geofence';
             }
         }
 
-        return [$geo, $anomalies];
+        return [$geo, $anomalies, false];
     }
 
     /**

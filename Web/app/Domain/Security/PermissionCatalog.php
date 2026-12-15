@@ -22,6 +22,7 @@ final class PermissionCatalog
         'devices' => ['label' => 'Dispositivos', 'actions' => ['view' => 'Ver', 'approve' => 'Autorizar', 'revoke' => 'Revocar', 'kiosk' => 'Administrar kioscos de sucursal']],
         'reports' => ['label' => 'Reportes', 'actions' => ['view' => 'Ver', 'export' => 'Exportar', 'signed_sheets' => 'Registrar listas semanales firmadas']],
         'compliance' => ['label' => 'Cumplimiento', 'actions' => ['view' => 'Ver alertas', 'resolve' => 'Atender alertas']],
+        'alerts' => ['label' => 'Avisos de asistencia', 'actions' => ['geofence' => 'Recibir aviso de entrada o salida fuera de geocerca']],
         'integrity' => ['label' => 'Integridad', 'actions' => ['view' => 'Ver verificación', 'verify' => 'Ejecutar verificación']],
         'communications' => ['label' => 'Comunicados', 'actions' => ['view' => 'Ver comunicados', 'send' => 'Enviar comunicados']],
         'audit' => ['label' => 'Auditoría', 'actions' => ['view' => 'Ver bitácora']],
@@ -154,15 +155,15 @@ final class PermissionCatalog
             self::ROLE_HR_ADMIN => array_values(array_diff(self::all(), self::USER_ADMINISTRATION)),
             // PDF pantalla 04: la ubicación en tiempo real sólo la consultan RH, regional y gerente de sucursal.
             self::ROLE_DIRECTION => [...array_values(array_diff($operationViews, ['locations.view'])), 'reports.export', 'overtime.approve', 'communications.view'],
-            self::ROLE_REGIONAL => [...$operationViews, 'reports.export', 'overtime.approve', 'communications.view', 'communications.send'],
+            self::ROLE_REGIONAL => [...$operationViews, 'reports.export', 'overtime.approve', 'communications.view', 'communications.send', 'alerts.geofence'],
             self::ROLE_BRANCH_MANAGER => [
                 ...$view(['dashboard', 'punches', 'locations', 'rectifications', 'incidences', 'vacations', 'overtime', 'calendar', 'employees', 'schedules', 'devices', 'reports']),
                 'rectifications.approve', 'incidences.approve', 'incidences.create', 'vacations.approve', 'reports.export',
-                'communications.view', 'communications.send',
+                'communications.view', 'communications.send', 'alerts.geofence',
             ],
             'Supervisor' => [
                 ...$view(['dashboard', 'punches', 'rectifications', 'incidences', 'vacations', 'overtime', 'calendar', 'employees']),
-                'rectifications.approve', 'incidences.approve', 'vacations.approve',
+                'rectifications.approve', 'incidences.approve', 'vacations.approve', 'alerts.geofence',
             ],
             // Consulta, reportes, integridad y bitácora (sólo lectura).
             self::ROLE_COMPTROLLER => [

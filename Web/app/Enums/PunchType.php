@@ -14,8 +14,8 @@ enum PunchType: string
         return match ($this) {
             self::ClockIn => 'Entrada',
             self::ClockOut => 'Salida',
-            self::BreakStart => 'Inicio de descanso',
-            self::BreakEnd => 'Fin de descanso',
+            self::BreakStart => 'Salida a comida',
+            self::BreakEnd => 'Regreso de comida',
         };
     }
 

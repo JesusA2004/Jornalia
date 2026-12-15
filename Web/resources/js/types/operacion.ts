@@ -184,6 +184,8 @@ export type WebPunchState = {
     next_type: PunchType;
     next_label: string;
     can_break: boolean;
+    /** Ya registró sus 4 marcajes de la jornada. */
+    done?: boolean;
     policy: string;
 };
 

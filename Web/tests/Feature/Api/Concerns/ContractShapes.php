@@ -21,7 +21,7 @@ final class ContractShapes
 
     private const AUTH_METHODS = 'device_biometric|device_credential|face_verification|web_session|system';
 
-    private const ANOMALIES = 'clock_skew|late_sync|mocked_location|outside_geofence|low_accuracy|no_location|out_of_sequence|outside_schedule|rest_day|holiday|offline_not_allowed';
+    private const ANOMALIES = 'clock_skew|late_sync|mocked_location|outside_geofence|low_accuracy|no_location|out_of_sequence|outside_schedule|rest_day|holiday|offline_not_allowed|face_not_verified|time_under_review';
 
     /**
      * @return array<string, mixed>
@@ -48,7 +48,7 @@ final class ContractShapes
         $location = ['latitude' => 'number', 'longitude' => 'number', 'accuracy_meters' => '?number', 'captured_at' => 'datetime', 'is_mocked' => '?bool'];
         $punch = [
             'uuid' => 'uuid', 'type' => 'enum:'.self::PUNCH_TYPES, 'status' => 'enum:accepted|flagged',
-            'source' => 'enum:mobile|mobile_offline|web|kiosk|import|system', 'server_time' => 'datetime', 'device_time' => '?datetime', 'received_at' => '?datetime', 'synced_at' => '?datetime',
+            'source' => 'enum:mobile|mobile_offline|web|kiosk|import|system', 'server_time' => 'datetime', 'device_time' => '?datetime', 'received_at' => '?datetime', 'synced_at' => '?datetime', 'official_time' => ['optional', 'datetime'],
             'clock_skew_seconds' => '?int', 'timezone' => 'string', 'auth_method' => 'enum:'.self::AUTH_METHODS,
             'captured_offline' => 'bool', 'anomalies' => 'list:enum:'.self::ANOMALIES, 'location' => ['?', $location],
             'hash' => 'string', 'sequence' => 'int', 'rectified' => 'bool',
@@ -63,6 +63,7 @@ final class ContractShapes
             'next_expected' => '?enum:'.self::PUNCH_TYPES, 'worked_minutes' => 'int', 'break_minutes' => 'int',
             'late_minutes' => 'int', 'excess_minutes' => 'int', 'auto_clock_out_at' => '?datetime', 'after_cutoff_minutes' => 'int',
             'incidences' => ['list', $incidenceSummary],
+            'allowed_types' => ['optional', 'list:enum:'.self::PUNCH_TYPES],
         ];
         $geofence = ['id' => 'int', 'name' => 'string', 'latitude' => 'number', 'longitude' => 'number', 'radius_meters' => 'int'];
         $policy = [

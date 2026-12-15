@@ -46,6 +46,8 @@ final class ComplianceController extends Controller
         'holidays_next_year_missing' => 'Días festivos del año siguiente sin cargar',
         'clock_skew' => 'Diferencia de hora del dispositivo',
         'punch_without_agreement' => 'Marcaje sin conexión sin convenio o aviso firmado',
+        'outside_geofence' => 'Entrada o salida fuera de geocerca',
+        'offline_time_review' => 'Marcaje sin conexión con hora por revisar',
         'registration_documents_unpublished' => 'Convenio o aviso de privacidad sin publicar',
         'integrity_failed' => 'Integridad: alteración detectada',
         'integrity_anchor_failed' => 'Integridad: falló el anclaje externo',

@@ -39,6 +39,7 @@ Equivalencias aplicadas por la migración `2026_11_24_120000` (y `asistencias:ro
 | `employees.bulk_update` | Edición en grupo de colaboradores | No |
 | `reports.signed_sheets` | Registrar listas semanales firmadas (escaneo) | Sí |
 | `api_clients.view` / `api_clients.manage` | Ver / administrar sistemas conectados a la API (2FA para `manage`) | No |
+| `alerts.geofence` | Recibir aviso (bandeja, push y correo) cuando alguien de su alcance registra entrada o salida fuera de la geocerca de su sucursal. Por omisión: Administrador RH, Responsable regional, Gerente de sucursal y Supervisor (y Administrador general). | No |
 
 ## Reglas duras
 

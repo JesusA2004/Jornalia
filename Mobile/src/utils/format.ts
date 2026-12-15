@@ -127,15 +127,15 @@ export function greeting(now: Date, tz?: string): string {
 export const PUNCH_TYPE_LABEL: Record<PunchType, string> = {
   clock_in: 'Entrada',
   clock_out: 'Salida',
-  break_start: 'Inicio de descanso o comida',
-  break_end: 'Fin de descanso o comida',
+  break_start: 'Salida a comida',
+  break_end: 'Regreso de comida',
 };
 
 /** Etiqueta corta (botones y filas). */
 export const PUNCH_SHORT_LABEL: Record<PunchType, string> = {
   clock_in: 'Entrada',
   clock_out: 'Salida',
-  break_start: 'Descanso',
+  break_start: 'Comida',
   break_end: 'Regreso',
 };
 
@@ -143,21 +143,21 @@ export const PUNCH_SHORT_LABEL: Record<PunchType, string> = {
 export const PUNCH_DONE_LABEL: Record<PunchType, string> = {
   clock_in: '¡Entrada registrada!',
   clock_out: '¡Salida registrada!',
-  break_start: '¡Descanso registrado!',
+  break_start: '¡Buen provecho!',
   break_end: '¡Regreso registrado!',
 };
 
 export const PUNCH_ACTION_LABEL: Record<PunchType, string> = {
   clock_in: 'Registrar entrada',
   clock_out: 'Registrar salida',
-  break_start: 'Salir a descanso o comida',
-  break_end: 'Regresar de descanso',
+  break_start: 'Salir a comida',
+  break_end: 'Regresar de comida',
 };
 
 export const WORKDAY_STATUS_LABEL: Record<WorkdayStatus, string> = {
   not_started: 'Sin iniciar',
   working: 'En jornada',
-  on_break: 'En descanso',
+  on_break: 'En comida',
   finished: 'Jornada concluida',
   rest_day: 'Día de descanso',
   holiday: 'Día festivo',
@@ -191,6 +191,8 @@ export const ANOMALY_LABEL: Record<PunchAnomaly, string> = {
   offline_not_allowed: 'Sin conexión no permitido',
   missing_clock_out: 'Omisión de salida',
   missing_clock_in: 'Omisión de entrada',
+  face_not_verified: 'Sin rostro (sin conexión)',
+  time_under_review: 'Hora por revisar',
   auto_clock_out: 'Generado por sistema (histórico)',
 };
 

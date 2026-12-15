@@ -134,13 +134,18 @@ it('sincroniza lotes con resultados mixtos sin abortar por un elemento inválido
     $response = $this->mobile('POST', '/sync/punches', ['punches' => [$ok, $ok, $badSignature, $invalid, $later]])->assertOk();
 
     $results = $response->json('data.results');
-    expect(array_column($results, 'result'))->toBe(['created', 'duplicate', 'rejected', 'rejected', 'created'])
+    // Firma inválida sin conexión: se registra igual con hora de recepción y «hora por revisar»;
+    // la salida posterior ya no cabe (4 marcajes por jornada: sólo una salida).
+    expect(array_column($results, 'result'))->toBe(['created', 'duplicate', 'created', 'rejected', 'rejected'])
         ->and(array_column($results, 'client_uuid'))->toBe([$ok['client_uuid'], $ok['client_uuid'], $badSignature['client_uuid'], $invalid['client_uuid'], $later['client_uuid']])
         ->and($results[0]['punch']['uuid'])->toBe($results[1]['punch']['uuid'])
-        ->and($results[2]['error']['code'])->toBe('invalid_signature')
+        ->and($results[2]['punch']['anomalies'])->toContain('time_under_review')
+        ->and($results[2]['punch']['status'])->toBe('flagged')
         ->and($results[3]['error']['code'])->toBe('validation_failed')
         ->and($results[3]['error']['errors'])->toHaveKey('type')
-        ->and(Punch::query()->where('employee_id', $this->emp->id)->count())->toBe(2);
+        ->and($results[4]['error']['code'])->toBe('punch_limit_reached')
+        ->and(Punch::query()->where('employee_id', $this->emp->id)->count())->toBe(2)
+        ->and(Punch::query()->where('client_uuid', $badSignature['client_uuid'])->value('signature_valid'))->toBeFalse();
 });
 
 it('valida el lote de sincronización', function () {

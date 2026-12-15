@@ -55,8 +55,8 @@ final class PunchReceipt extends AppNotification
         return match ($this->type) {
             PunchType::ClockIn->value => 'Entrada registrada',
             PunchType::ClockOut->value => 'Salida registrada',
-            PunchType::BreakStart->value => 'Inicio de descanso registrado',
-            default => 'Fin de descanso registrado',
+            PunchType::BreakStart->value => 'Salida a comida registrada',
+            default => 'Regreso de comida registrado',
         };
     }
 

@@ -15,8 +15,8 @@ import type { PunchType } from '@/types/contracts';
 export const KIOSK_TYPES: { type: PunchType; label: string; done: string; icon: IconName }[] = [
   { type: 'clock_in', label: 'Entrada', done: 'Entrada registrada', icon: 'login' },
   { type: 'clock_out', label: 'Salida', done: 'Salida registrada', icon: 'logout' },
-  { type: 'break_start', label: 'Inicio descanso', done: 'Inicio de descanso registrado', icon: 'coffee' },
-  { type: 'break_end', label: 'Fin descanso', done: 'Fin de descanso registrado', icon: 'work' },
+  { type: 'break_start', label: 'Comida', done: 'Salida a comida registrada', icon: 'coffee' },
+  { type: 'break_end', label: 'Regreso', done: 'Regreso de comida registrado', icon: 'work' },
 ];
 
 export const kioskTypeInfo = (t: PunchType) => KIOSK_TYPES.find((k) => k.type === t) ?? KIOSK_TYPES[0]!;
@@ -27,7 +27,7 @@ export const KIOSK_HELP: HelpTopic = {
   steps: [
     { icon: 'person', text: 'Escribe tu número de empleado.' },
     { icon: 'lock', text: 'Escribe tu NIP de firma.' },
-    { icon: 'clock', text: 'Elige entrada, salida o descanso.' },
+    { icon: 'clock', text: 'Elige entrada, comida, regreso o salida.' },
     { icon: 'checkCircle', text: 'Palomita verde: quedó registrado.' },
     { icon: 'pending', text: 'Reloj ámbar: se enviará al volver internet.' },
   ],

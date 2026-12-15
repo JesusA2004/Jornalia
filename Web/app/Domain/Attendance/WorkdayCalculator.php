@@ -280,6 +280,26 @@ final class WorkdayCalculator
         return null;
     }
 
+    /**
+     * Fecha de jornada a la que pertenece un evento: la del turno programado cuya
+     * ventana lo contiene (turnos nocturnos) o, sin turno, su fecha civil.
+     */
+    public function attributionDate(Employee $employee, CarbonImmutable $time): string
+    {
+        $tz = $this->schedules->timezoneFor($employee);
+        $civil = $time->setTimezone($tz)->toDateString();
+        $day = CarbonImmutable::parse($civil);
+
+        return $this->attribute(
+            $time,
+            $civil,
+            $tz,
+            $this->schedules->shiftFor($employee, $civil),
+            $this->schedules->shiftFor($employee, $day->subDay()->toDateString()),
+            $this->schedules->shiftFor($employee, $day->addDay()->toDateString()),
+        );
+    }
+
     private function attribute(CarbonImmutable $time, string $date, string $tz, ?ScheduledShift $shift, ?ScheduledShift $prev, ?ScheduledShift $next): string
     {
         foreach ([$shift, $prev, $next] as $candidate) {

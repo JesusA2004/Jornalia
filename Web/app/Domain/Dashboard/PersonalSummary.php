@@ -2,6 +2,7 @@
 
 namespace App\Domain\Dashboard;
 
+use App\Domain\Attendance\DailyPunchLimit;
 use App\Domain\Attendance\EffectiveTimeline;
 use App\Domain\Attendance\PolicyResolver;
 use App\Domain\Scheduling\ScheduleResolver;
@@ -107,7 +108,8 @@ final class PersonalSummary
                 'allowed' => (bool) $policy->web_punch_allowed && $employee->employmentOn($date) !== null,
                 'next_type' => $next->value,
                 'next_label' => $next->label(),
-                'can_break' => $next === PunchType::ClockOut,
+                'can_break' => in_array(PunchType::BreakStart, $options = app(DailyPunchLimit::class)->allowedNext($employee, CarbonImmutable::now('UTC')), true),
+                'done' => $options === [],
                 'policy' => (string) $policy->name,
             ],
             'series' => $series,

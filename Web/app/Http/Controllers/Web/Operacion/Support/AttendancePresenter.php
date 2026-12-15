@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Operacion\Support;
 
 use App\Domain\Attendance\Anomaly;
+use App\Domain\Attendance\DailyPunchLimit;
 use App\Domain\Attendance\EffectiveTimeline;
 use App\Domain\Attendance\Omissions;
 use App\Domain\Attendance\PolicyResolver;
@@ -225,19 +226,22 @@ final class AttendancePresenter
     /**
      * Estado de marcaje web del colaborador (lo decide la política, no la UI).
      *
-     * @return array{allowed:bool, next_type:string, next_label:string, policy:string, can_break:bool}
+     * @return array{allowed:bool, next_type:string, next_label:string, policy:string, can_break:bool, done:bool}
      */
     public function webPunch(Employee $employee): array
     {
         $policy = $this->policies->for($employee);
         $next = $this->timeline->nextExpected($employee->id, CarbonImmutable::now('UTC'));
+        $options = app(DailyPunchLimit::class)->allowedNext($employee, CarbonImmutable::now('UTC'));
 
         return [
             'allowed' => (bool) $policy->web_punch_allowed && $employee->employmentOn(now()) !== null,
             'next_type' => $next->value,
             'next_label' => $next->label(),
             'policy' => (string) $policy->name,
-            'can_break' => $next === PunchType::ClockOut,
+            'can_break' => in_array(PunchType::BreakStart, $options, true),
+            // Ya tiene sus 4 marcajes de la jornada.
+            'done' => $options === [],
         ];
     }
 }

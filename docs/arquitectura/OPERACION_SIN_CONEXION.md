@@ -16,16 +16,35 @@ Código: `Mobile/src/features/offline/{queue,sync,SyncProvider,backgroundSync}.t
 
 | Dato | Uso |
 |---|---|
-| `device_time` | Hora declarada por el teléfono (no certificada). En capturas sin conexión es la hora del evento si no es posterior a la recepción. |
-| `received_at` / `server_time` | Hora oficial de recepción en el servidor (UTC; se muestra en America/Mexico_City o la zona del centro de trabajo). |
+| `device_time` | Hora del evento según el teléfono (`occurred_at`). |
+| `received_at` / `server_time` | Recepción en el servidor (UTC; se muestra en America/Mexico_City o la zona del centro de trabajo). |
+| `official_time` | Hora oficial resuelta por `OfficialTimeResolver` (ver abajo). |
+| `device_signature`, `signature_valid` | Firma HMAC del dispositivo y si fue válida. |
+| `clock_skew_seconds` | Desfase detectado entre dispositivo y recepción. |
 | `synced_at` | Hora de envío según el teléfono; permite distinguir sincronización tardía de reloj alterado. |
+
+### Hora oficial (decisión del dueño, dic-2026)
+
+`Web/app/Domain/Attendance/OfficialTimeResolver.php` (reutilizable por app, kiosco y lector de huella):
+
+- **En línea:** hora oficial = recepción en el servidor.
+- **Sin conexión:** hora oficial = hora del dispositivo, sólo si el dispositivo está aprobado, el evento viene firmado con su clave y la hora es coherente: no más de 2 min en el futuro respecto a la recepción, no anterior al último marcaje ya sincronizado de ese dispositivo y dentro de `offline_max_hours` (72 h por omisión).
+- **Si algo no cuadra** (firma inválida, reloj adelantado, fuera de rango): se registra igual (nada se descarta) con hora oficial = recepción, anomalía `time_under_review` («hora por revisar»), estado `flagged` y alerta `offline_time_review` en Cumplimiento.
+
+### Cuatro marcajes por jornada
+
+Entrada → salida a comida → regreso de comida → salida (la comida es opcional). `DailyPunchLimit` rechaza el 5.º en todos los canales con `409 punch_limit_reached`, también desde la cola sin conexión (queda en la bitácora `punch.rejected_limit`). `Workday.allowed_types` dice a la app qué sigue; sin conexión la app calcula el siguiente paso encima de los marcajes pendientes (`Mobile/src/features/attendance/nextPunch.ts`).
+
+### Verificación facial sin conexión
+
+Sin internet el rostro no puede verificarse (motor del servidor): la app marca con la huella del teléfono y lo guarda; el servidor lo acepta en revisión con `face_not_verified` y lo registra en la bitácora (`punch.offline_without_face`). En línea se sigue exigiendo.
 
 Reglas (`PunchRecorder`, `ClockSkewMonitor`):
 
 - Marcaje sin conexión cuando la política no lo permite ⇒ se acepta como `flagged` con la anomalía `offline_not_allowed`.
-- Sincronizado después de `offline_max_hours` ⇒ `flagged` con `late_sync`.
+- Sincronizado después de `offline_max_hours` ⇒ `flagged` con `late_sync` y `time_under_review` (hora oficial = recepción).
 - Diferencia de más de 10 minutos entre la hora del dispositivo y la recepción ⇒ alerta `clock_skew` en Cumplimiento, clasificada como `offline_late_sync` (captura sin conexión con reloj coherente) o `device_clock_altered` (posible manipulación del reloj). Exactamente 10 minutos no alerta.
-- Firma inválida ⇒ `401 invalid_signature`; nunca se acepta.
+- Firma inválida: en línea ⇒ `401 invalid_signature`. Sin conexión ⇒ se registra con `signature_valid = false`, hora oficial = recepción y `time_under_review`.
 - En el Panel, «Marcajes sin conexión» cuenta estos marcajes; en Asistencias su origen es «Sin conexión».
 
 Pruebas: `Web/tests/Feature/Api/PunchTest.php` («acepta un marcaje offline sin nonce…», «marca para revisión (flagged) un offline cuando la política no lo permite», «sincroniza lotes con resultados mixtos…»), `Web/tests/Feature/Api/ClockSkewTest.php`.

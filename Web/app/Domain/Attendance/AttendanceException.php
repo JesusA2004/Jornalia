@@ -73,6 +73,15 @@ final class AttendanceException extends RuntimeException
         return new self('invalid_sequence', "Secuencia de marcaje inválida. Se esperaba: {$expected}.", 409);
     }
 
+    /**
+     * Límite de 4 marcajes por jornada (entrada, salida a comida, regreso de comida y
+     * salida). HTTP 409; `legacy_code = invalid_sequence` para apps anteriores.
+     */
+    public static function punchLimit(string $message): self
+    {
+        return new self('punch_limit_reached', $message, 409, 'invalid_sequence');
+    }
+
     public static function locationRequired(): self
     {
         return new self('location_required', 'Tu política de asistencia exige compartir la ubicación al marcar.', 422);

@@ -82,7 +82,14 @@ const busy = computed(() => locating.value || form.processing);
 
 <template>
     <div class="flex flex-col gap-3">
-        <div v-if="props.state.allowed" class="flex flex-wrap gap-2">
+        <div
+            v-if="props.state.allowed && props.state.done"
+            class="flex items-center gap-3 rounded-xl border border-dashed bg-surface-2 px-4 py-3 text-sm text-muted-foreground"
+        >
+            <Fingerprint class="icon-sm shrink-0" aria-hidden="true" />
+            Jornada completa.
+        </div>
+        <div v-else-if="props.state.allowed" class="flex flex-wrap gap-2">
             <Button
                 size="lg"
                 class="h-12 flex-1 gap-2 rounded-xl text-base font-semibold shadow-elev-1 sm:flex-none sm:px-6"
@@ -108,7 +115,7 @@ const busy = computed(() => locating.value || form.processing);
             >
                 <Spinner v-if="busy && form.type === 'break_start'" />
                 <Coffee v-else class="icon-sm" aria-hidden="true" />
-                Iniciar descanso
+                Salir a comida
             </Button>
         </div>
         <div

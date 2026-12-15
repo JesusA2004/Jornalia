@@ -38,6 +38,7 @@ class Punch extends Model
             'device_time' => 'immutable_datetime',
             'received_at' => 'immutable_datetime',
             'synced_at' => 'immutable_datetime',
+            'official_time' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'local_date' => 'date',
             'anomalies' => 'array',

@@ -98,6 +98,27 @@ describe('flujo de marcaje', () => {
     if (out.kind === 'queued') expect(out.item.client_uuid).toBe('c-1');
   });
 
+  it('servidor caído (5xx) o tiempo agotado al pedir el desafío: salida a comida se encola', async () => {
+    for (const err of [new ApiRequestError(503, { code: 'server_error', message: 'x' }), new NetworkError('timeout', true)]) {
+      const d = deps({ challenge: async () => Promise.reject(err) });
+      const out = await performPunch(ctx({ type: 'break_start' }), d);
+      expect(out).toMatchObject({ kind: 'queued', reason: 'unreachable' });
+      if (out.kind === 'queued') {
+        expect(out.item.request).toMatchObject({ type: 'break_start', nonce: null, captured_offline: true, device_time: '2026-11-17T15:00:00Z' });
+        expect(out.item.status).toBe('pending');
+      }
+      expect(d.submitted).toHaveLength(0);
+    }
+  });
+
+  it('sin red: regreso de comida se guarda con su hora y firma sin pedir al servidor', async () => {
+    const challenge = jest.fn();
+    const d = deps({ challenge });
+    const out = await performPunch(ctx({ type: 'break_end', isOnline: false }), d);
+    expect(out.kind).toBe('queued');
+    expect(challenge).not.toHaveBeenCalled();
+  });
+
   it('challenge expirado: reintenta una vez con nonce nuevo', async () => {
     let n = 0;
     let calls = 0;

@@ -6,6 +6,8 @@ import { isoNow } from '@/utils/time';
 import { PunchFlowError } from './errors';
 
 const LOCATION_TIMEOUT_MS = 20_000;
+/** Sin datos el GPS tarda más en fijar; no se hace esperar de más al colaborador. */
+const OFFLINE_LOCATION_TIMEOUT_MS = 12_000;
 
 /** true si el modo de la política exige ubicación para aceptar el marcaje. */
 export function locationRequired(mode: LocationMode): boolean {
@@ -38,9 +40,15 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
  * Nunca fabrica coordenadas: si no hay lectura real devuelve null (modo
  * "record") o lanza error (modos que la exigen).
  */
-export async function captureLocation(mode: LocationMode): Promise<LocationEvidence | null> {
+export async function captureLocation(
+  mode: LocationMode,
+  options: { offline?: boolean } = {},
+): Promise<LocationEvidence | null> {
   if (!locationWanted(mode)) return null;
-  const required = locationRequired(mode);
+  // Sin conexión no se bloquea el marcaje por falta de GPS: se guarda sin ubicación y el
+  // servidor lo marca para revisión. Nunca se inventan coordenadas.
+  const required = locationRequired(mode) && !options.offline;
+  const timeoutMs = options.offline ? OFFLINE_LOCATION_TIMEOUT_MS : LOCATION_TIMEOUT_MS;
   const fail = (code: 'location_denied' | 'location_services_off' | 'location_unavailable', message: string) => {
     if (required) throw new PunchFlowError(code, message);
     return null;
@@ -57,7 +65,7 @@ export async function captureLocation(mode: LocationMode): Promise<LocationEvide
   try {
     let loc: Location.LocationObject;
     try {
-      loc = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), LOCATION_TIMEOUT_MS);
+      loc = await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), timeoutMs);
     } catch (e) {
       // Sin fijación nueva (p. ej. sin datos): última lectura REAL del SO de hace
       // menos de 5 min y ≤ 100 m, con su propia hora de captura. Nunca se inventa.

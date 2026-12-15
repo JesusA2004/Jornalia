@@ -96,9 +96,10 @@ export function createEndpoints(api: ApiClient) {
     attendance: {
       today: () => api.get<TodayResponse>('/attendance/today').then((r) => r.data),
       policy: () => api.get<AttendancePolicy>('/attendance/policy').then((r) => r.data),
-      challenge: () => api.post<ChallengeResponse>('/attendance/challenge').then((r) => r.data),
+      // Tiempos cortos: si la red falla, el marcaje se guarda en el teléfono sin hacer esperar.
+      challenge: () => api.post<ChallengeResponse>('/attendance/challenge', undefined, { timeoutMs: 8000 }).then((r) => r.data),
       punch: (body: PunchRequest, integrity: readonly string[] = []) =>
-        api.post<PunchReceipt>('/attendance/punches', body, integrityHeaders(integrity)).then((r) => r),
+        api.post<PunchReceipt>('/attendance/punches', body, { timeoutMs: 15000, ...integrityHeaders(integrity) }).then((r) => r),
       receipt: (uuid: string) => api.get<PunchReceipt>(`/attendance/punches/${encodeURIComponent(uuid)}`).then((r) => r.data),
       history: (params: { from?: string; to?: string; page?: number }) =>
         api.get<HistoryDay[], PaginationMeta>('/attendance/history', { query: params }),

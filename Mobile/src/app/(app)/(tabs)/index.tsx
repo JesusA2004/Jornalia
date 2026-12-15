@@ -17,6 +17,7 @@ import { assertFaceAllowed, assertMethodAllowed, getDeviceAuthCapability, unlock
 import { PunchFlowError } from '@/features/attendance/errors';
 import { deviceIntegrity, withLocationSignal } from '@/features/attendance/integrity';
 import { captureLocation, locationWanted } from '@/features/attendance/location';
+import { nextPunch } from '@/features/attendance/nextPunch';
 import { performPunch } from '@/features/attendance/punchFlow';
 import { initialPunchUiState, punchUiReducer, STEP_LABELS } from '@/features/attendance/punchReducer';
 import { useToday } from '@/features/attendance/TodayProvider';
@@ -24,7 +25,6 @@ import { useDocuments } from '@/features/documents/DocumentsProvider';
 import { faceStore, useFaceOutcome } from '@/features/face/faceStore';
 import { useFaceStatus } from '@/features/face/useFaceStatus';
 import { useWorkLocation } from '@/features/location/LocationProvider';
-import { STATUS_AFTER_PUNCH } from '@/features/location/workLocation';
 import { receiptFromPunch, saveLocalReceipt } from '@/features/notifications/receipts';
 import { useSync } from '@/features/offline/SyncProvider';
 import { dueInfo, dueLabel } from '@/features/requests/rectification';
@@ -35,8 +35,9 @@ import { api, punchQueue } from '@/services/container';
 import { getOrCreateDeviceUuid } from '@/storage/secure';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
-import type { AttendancePolicy, PunchType, Workday } from '@/types/contracts';
+import type { AttendancePolicy, PunchType } from '@/types/contracts';
 import {
+  civilDateInZone,
   formatHoursCompact,
   formatTime,
   formatTodayLong,
@@ -51,19 +52,6 @@ import { deviceTimezone } from '@/utils/time';
 
 const ON_BRAND = '#FFFFFF';
 const ON_BRAND_MUTED = 'rgba(255,255,255,0.8)';
-
-/** Tipos de marcaje posibles según el estado (el servidor valida la secuencia). */
-function availableTypes(w: Pick<Workday, 'status' | 'next_expected'>): PunchType[] {
-  const byStatus: Partial<Record<Workday['status'], PunchType[]>> = {
-    not_started: ['clock_in'],
-    working: ['clock_out', 'break_start'],
-    on_break: ['break_end'],
-  };
-  const list = [...(byStatus[w.status] ?? [])];
-  if (w.next_expected && !list.includes(w.next_expected)) list.unshift(w.next_expected);
-  if (w.next_expected) list.sort((a, b) => (a === w.next_expected ? -1 : b === w.next_expected ? 1 : 0));
-  return list;
-}
 
 /**
  * Inicio: estado de la jornada y una acción principal de marcaje grande. No
@@ -86,10 +74,15 @@ export default function HomeScreen() {
   const firstName = profile.employee?.first_name ?? profile.user.name.split(' ')[0];
   const data = today.data;
   const policy = (data?.policy ?? null) as AttendancePolicy | null;
-  // Con marcajes guardados sin enviar, el siguiente paso se calcula desde el último de ellos.
-  const lastPending = sync.items.filter((i) => i.status === 'pending').at(-1)?.request.type ?? null;
-  const status = lastPending ? STATUS_AFTER_PUNCH[lastPending] : (data?.workday.status ?? null);
-  const types = data ? availableTypes(lastPending ? { status: status!, next_expected: null } : data.workday) : [];
+  // 4 marcajes por jornada: entrada → comida (opcional) → regreso → salida. Con marcajes
+  // guardados sin enviar, el siguiente paso se calcula encima de ellos (sin conexión).
+  const todayCivil = civilDateInZone(serverNow, tz);
+  const pending = sync.items
+    .filter((i) => i.status === 'pending')
+    .map((i) => ({ type: i.request.type, day: civilDateInZone(new Date(i.request.device_time), tz) }));
+  const plan = data ? nextPunch(data.workday, pending, todayCivil) : null;
+  const status = plan?.status ?? null;
+  const types = plan?.options ?? [];
   const primary = types[0] ?? null;
   const working = ui.phase === 'working';
   const last = data?.workday.punches.length ? data.workday.punches[data.workday.punches.length - 1] : null;
@@ -105,19 +98,20 @@ export default function HomeScreen() {
   const signList = toSign.data ?? [];
   const firstDue = signList[0] ? dueInfo(signList[0], now.getTime()) : null;
 
-  const punch = async (type: PunchType, faceVerificationId: string | null = null) => {
+  const punch = async (type: PunchType, faceVerificationId: string | null = null, unreachable = false) => {
     if (!policy || working) return;
+    const online = sync.isOnline && !unreachable;
     dispatch({ type: 'start', punchType: type });
     try {
       const capability = await getDeviceAuthCapability();
       const deviceUuid = await getOrCreateDeviceUuid();
       const userId = profile.user.id;
       const outcome = await performPunch(
-        { type, deviceUuid, timezone: deviceTimezone(tz), policy, isOnline: sync.isOnline, faceVerificationId },
+        { type, deviceUuid, timezone: deviceTimezone(tz), policy, isOnline: online, faceVerificationId },
         {
           resolveMethod: () =>
             faceVerificationId ? assertFaceAllowed(secretProtection, policy) : assertMethodAllowed(secretProtection, policy, capability),
-          captureLocation: () => captureLocation(policy.location_mode),
+          captureLocation: () => captureLocation(policy.location_mode, { offline: !online }),
           unlockSecret: () => unlockDeviceSecret(userId, secretProtection!, PUNCH_ACTION_LABEL[type]),
           challenge: () => api.attendance.challenge(),
           submit: async (body) => api.attendance.punch(body, withLocationSignal(await deviceIntegrity(), body.location)),
@@ -150,7 +144,9 @@ export default function HomeScreen() {
   const faceToRegister = !!policy && face.data?.available === true && !face.data.enrolled && policy.allowed_auth_methods.includes('face_verification');
 
   const startPunch = (type: PunchType, viaFace = faceRequired) => {
-    if (viaFace) router.push({ pathname: '/rostro', params: { type } });
+    // Sin internet el rostro no puede verificarse (motor del servidor): se marca con la
+    // huella y se guarda en el teléfono; el servidor lo deja en revisión «sin rostro».
+    if (viaFace && sync.isOnline) router.push({ pathname: '/rostro', params: { type } });
     else void punch(type);
   };
 
@@ -160,7 +156,9 @@ export default function HomeScreen() {
     if (!faceOutcome) return;
     faceStore.set(null);
     void Promise.resolve().then(() =>
-      faceOutcome.kind === 'match' ? punch(faceOutcome.type, faceOutcome.verificationId) : punch(faceOutcome.type),
+      faceOutcome.kind === 'match'
+        ? punch(faceOutcome.type, faceOutcome.verificationId)
+        : punch(faceOutcome.type, null, faceOutcome.kind === 'unreachable'),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [faceOutcome]);
@@ -265,13 +263,13 @@ export default function HomeScreen() {
                 ) : (
                   <>
                     <View style={[styles.punchIcon, { borderColor: colors.gold }]}>
-                      <Icon name={faceRequired ? 'face' : 'fingerprint'} size={56} color={ON_BRAND} />
+                      <Icon name={faceRequired && sync.isOnline ? 'face' : 'fingerprint'} size={56} color={ON_BRAND} />
                     </View>
                     <AppText variant="title" style={[styles.onBrandCenter, { fontSize: 30, lineHeight: 38 }]}>
                       {PUNCH_SHORT_LABEL[primary]}
                     </AppText>
                     <AppText variant="captionStrong" style={{ color: ON_BRAND_MUTED, textAlign: 'center' }}>
-                      {faceRequired ? 'Toca y mira a la cámara' : 'Toca y pon tu huella'}
+                      {faceRequired && sync.isOnline ? 'Toca y mira a la cámara' : sync.isOnline ? 'Toca y pon tu huella' : 'Sin internet: se guarda y se envía solo'}
                     </AppText>
                   </>
                 )}
@@ -280,11 +278,11 @@ export default function HomeScreen() {
           ) : (
             <Card style={styles.center}>
               <Icon name="checkCircle" size={48} color={colors.success} />
-              <AppText variant="heading">{data.workday.status === 'finished' ? 'Jornada terminada' : 'Nada por marcar'}</AppText>
+              <AppText variant="heading">{status === 'finished' ? 'Jornada completa' : 'Nada por marcar'}</AppText>
             </Card>
           )}
 
-          {primary && faceReady && !faceRequired ? (
+          {primary && faceReady && !faceRequired && sync.isOnline ? (
             <Button title="Marcar con rostro" icon="face" variant="secondary" size="lg" disabled={working} onPress={() => startPunch(primary, true)} />
           ) : null}
 
@@ -367,12 +365,12 @@ export default function HomeScreen() {
       <PunchFeedback
         visible={!!outcome}
         kind={outcome?.kind === 'accepted' ? 'success' : 'queued'}
-        title={outcome?.kind === 'accepted' ? PUNCH_DONE_LABEL[outcome.receipt.punch.type] : outcome ? 'Guardado en tu teléfono' : ''}
+        title={outcome?.kind === 'accepted' ? PUNCH_DONE_LABEL[outcome.receipt.punch.type] : outcome ? 'Pendiente de enviar' : ''}
         subtitle={
           outcome?.kind === 'accepted'
             ? `${formatTime(outcome.receipt.punch.server_time, tz)} · Folio ${outcome.receipt.receipt_code}`
             : outcome
-              ? `Aún no registrado. Se enviará al conectar (${formatTime(outcome.item.request.device_time, tz)}).`
+              ? `${PUNCH_SHORT_LABEL[outcome.item.request.type]} ${formatTime(outcome.item.request.device_time, tz)} guardada en tu teléfono. Se envía sola al volver la red.`
               : undefined
         }
         onClose={() => dispatch({ type: 'reset' })}

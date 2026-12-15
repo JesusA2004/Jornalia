@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Domain\Attendance\EffectiveTimeline;
 use App\Models\Punch;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -31,6 +32,8 @@ final class PunchResource extends JsonResource
             'device_time' => ApiFormat::dateTime($p->device_time),
             'received_at' => ApiFormat::dateTime($p->received_at ?? $p->server_time),
             'synced_at' => ApiFormat::dateTime($p->synced_at),
+            // Hora oficial reconocida (sin conexión coherente = hora del dispositivo).
+            'official_time' => ApiFormat::dateTime(EffectiveTimeline::punchTime($p)),
             'clock_skew_seconds' => $p->clock_skew_seconds === null ? null : (int) $p->clock_skew_seconds,
             'timezone' => $p->timezone,
             'auth_method' => $p->auth_method->value,

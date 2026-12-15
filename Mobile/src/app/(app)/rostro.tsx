@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ApiRequestError, describeError } from '@/api/errors';
+import { ApiRequestError, describeError, NetworkError } from '@/api/errors';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { AppText, Button } from '@/components/ui/primitives';
 import {
@@ -169,6 +169,13 @@ export default function FaceVerificationScreen() {
             canRetry: true,
           });
         } catch (e) {
+          // Sin internet o servidor caído: no se pide reintentar; se marca con huella y se
+          // guarda en el teléfono para enviarlo al volver la red.
+          if (e instanceof NetworkError || (e instanceof ApiRequestError && e.isRetriable)) {
+            faceStore.set({ kind: 'unreachable', type });
+            leave();
+            return;
+          }
           if (e instanceof ApiRequestError) {
             if ((e.code === 'face_challenge_expired' || e.code === 'face_challenge_invalid') && attempt === 0) {
               continue;
