@@ -13,6 +13,7 @@ import {
     ShieldOff,
     Smartphone,
     UserX,
+    RotateCcw,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DeviceController from '@/actions/App/Http/Controllers/Web/Admin/DeviceController';
@@ -77,7 +78,7 @@ const help: HelpStep[] = [
     },
     {
         title: 'Autoriza RH',
-        text: 'Sin autorización no marca; el día queda como omisión. Al autorizar, el anterior se revoca.',
+        text: 'Sin autorización no marca; el día queda como omisión. Al autorizar, el anterior se revoca. Tu propio teléfono lo autoriza otra persona.',
         icon: ShieldCheck,
     },
     {
@@ -96,13 +97,13 @@ const help: HelpStep[] = [
         icon: MonitorSmartphone,
     },
     {
-        title: 'Revoca',
-        text: 'Con motivo; cierra las sesiones de la app en ese teléfono.',
+        title: 'Revoca o reactiva',
+        text: 'Revocar pide motivo y cierra la app en ese teléfono. Si fue por error, «Reactivar» lo vuelve a autorizar.',
         icon: ShieldOff,
     },
     {
-        title: 'Corporativo',
-        text: 'Distingue equipos de la empresa de los personales.',
+        title: 'De la empresa',
+        text: 'Actívalo si el teléfono es propiedad de la empresa; apágalo si es personal del colaborador. Sólo informativo.',
         icon: Building,
     },
 ];
@@ -146,7 +147,7 @@ const platformOptions = [
     { value: 'ios', label: 'iOS' },
 ];
 const corporateOptions = [
-    { value: 'yes', label: 'Corporativos' },
+    { value: 'yes', label: 'De la empresa' },
     { value: 'no', label: 'Personales' },
 ];
 
@@ -157,7 +158,7 @@ const columns: DataTableColumn<DeviceRow>[] = [
     { key: 'last_seen_at', label: 'Última actividad', hideBelow: 'lg' },
     {
         key: 'is_corporate',
-        label: 'Corporativo',
+        label: 'De la empresa',
         align: 'center',
         class: 'w-28',
         hideBelow: 'md',
@@ -215,6 +216,34 @@ function submitRevoke(): void {
             revokeOpen.value = false;
         },
     });
+}
+
+/* -------------------------------------------------------- Reactivar -- */
+const reactivateTarget = ref<DeviceRow | null>(null);
+const reactivateOpen = ref(false);
+const reactivateForm = useForm({ reason: '' });
+
+function askReactivate(row: DeviceRow): void {
+    reactivateTarget.value = row;
+    reactivateForm.reset();
+    reactivateForm.clearErrors();
+    reactivateOpen.value = true;
+}
+
+function submitReactivate(): void {
+    if (!reactivateTarget.value) {
+        return;
+    }
+
+    reactivateForm.submit(
+        DeviceController.reactivate(reactivateTarget.value.id),
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                reactivateOpen.value = false;
+            },
+        },
+    );
 }
 
 /* ------------------------------------------------------ Corporativo -- */
@@ -496,7 +525,7 @@ const platformLabel = (p: string) =>
                     v-if="canAct && row.status !== 'revoked'"
                     :model-value="row.is_corporate"
                     :disabled="toggling === row.id"
-                    :aria-label="`Corporativo: ${row.name}`"
+                    :aria-label="`Teléfono de la empresa: ${row.name}`"
                     @update:model-value="
                         (v: boolean) => toggleCorporate(row, v)
                     "
@@ -507,13 +536,44 @@ const platformLabel = (p: string) =>
 
             <template #cell-actions="{ row }">
                 <div class="flex justify-end gap-1.5">
+                    <TooltipProvider
+                        v-if="
+                            can.approve &&
+                            row.status !== 'approved' &&
+                            row.is_own
+                        "
+                    >
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <span
+                                    class="inline-flex h-8 items-center rounded-lg border border-dashed border-border-strong px-2.5 text-xs text-muted-foreground"
+                                    tabindex="0"
+                                >
+                                    Lo autoriza otra persona
+                                </span>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-60">
+                                Es tu propio teléfono: por seguridad lo debe
+                                autorizar otro usuario con permiso.
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                     <Button
-                        v-if="can.approve && row.status === 'pending'"
+                        v-else-if="can.approve && row.status === 'pending'"
                         size="sm"
                         @click="askApprove(row)"
                     >
                         <BadgeCheck aria-hidden="true" />
                         Autorizar
+                    </Button>
+                    <Button
+                        v-else-if="can.approve && row.status === 'revoked'"
+                        size="sm"
+                        variant="outline"
+                        @click="askReactivate(row)"
+                    >
+                        <RotateCcw aria-hidden="true" />
+                        Reactivar
                     </Button>
                     <Button
                         v-if="can.revoke && row.status !== 'revoked'"
@@ -589,6 +649,63 @@ const platformLabel = (p: string) =>
                         <Spinner v-if="revokeForm.processing" class="size-4" />
                         <Ban v-else aria-hidden="true" />
                         Revocar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="reactivateOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle class="flex items-center gap-2">
+                        <RotateCcw
+                            class="icon-md text-success"
+                            aria-hidden="true"
+                        />
+                        Reactivar «{{ reactivateTarget?.name }}»
+                    </DialogTitle>
+                    <DialogDescription
+                        >Vuelve a quedar autorizado. El colaborador sólo inicia
+                        sesión otra vez en la app.</DialogDescription
+                    >
+                </DialogHeader>
+                <form id="reactivate-form" @submit.prevent="submitReactivate">
+                    <FormField
+                        label="Motivo"
+                        :error="reactivateForm.errors.reason"
+                        required
+                        v-slot="{ id, describedBy }"
+                    >
+                        <Textarea
+                            :id="id"
+                            v-model="reactivateForm.reason"
+                            rows="3"
+                            placeholder="Se revocó por error"
+                            :aria-describedby="describedBy"
+                            :aria-invalid="
+                                reactivateForm.errors.reason ? true : undefined
+                            "
+                        />
+                    </FormField>
+                </form>
+                <DialogFooter>
+                    <Button variant="outline" @click="reactivateOpen = false"
+                        >Cancelar</Button
+                    >
+                    <Button
+                        type="submit"
+                        form="reactivate-form"
+                        :disabled="
+                            reactivateForm.processing ||
+                            reactivateForm.reason.trim().length < 5
+                        "
+                    >
+                        <Spinner
+                            v-if="reactivateForm.processing"
+                            class="size-4"
+                        />
+                        <RotateCcw v-else aria-hidden="true" />
+                        Reactivar
                     </Button>
                 </DialogFooter>
             </DialogContent>

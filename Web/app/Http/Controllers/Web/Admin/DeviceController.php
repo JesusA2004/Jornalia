@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web\Admin;
 
+use App\Domain\Attendance\AttendanceException;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Security\AccessScope;
 use App\Domain\Security\DeviceService;
@@ -80,6 +81,7 @@ class DeviceController extends AdminController
                 'integrity_flags' => array_values((array) ($d->integrity_flags ?? [])),
                 'integrity_reported_at' => $d->integrity_reported_at?->toIso8601String(),
                 'is_corporate' => $d->is_corporate,
+                'is_own' => (int) $d->user_id === $user->id,
                 'status' => $d->status->value,
                 'created_at' => $d->created_at?->toIso8601String(),
                 'last_seen_at' => $d->last_seen_at?->toIso8601String(),
@@ -119,12 +121,35 @@ class DeviceController extends AdminController
     {
         $this->authorize('approve', $device);
         if ($device->status === DeviceStatus::Revoked) {
-            $this->toast('Un dispositivo revocado debe volver a vincularse desde la app antes de autorizarse.', 'warning');
+            $this->toast('Está revocado: usa «Reactivar».', 'warning');
 
             return back();
         }
-        $this->devices->approve($this->actor($request), $device);
+        try {
+            $this->devices->approve($this->actor($request), $device);
+        } catch (AttendanceException $e) {
+            $this->toast($e->getMessage(), 'error');
+
+            return back();
+        }
         $this->toast("Dispositivo «{$device->name}» autorizado.");
+
+        return back();
+    }
+
+    /** Reactiva un teléfono revocado por error (con motivo y auditoría). */
+    public function reactivate(Request $request, Device $device): RedirectResponse
+    {
+        $this->authorize('approve', $device);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']], [], ['reason' => 'motivo']);
+        try {
+            $this->devices->reactivate($this->actor($request), $device, $data['reason']);
+        } catch (AttendanceException $e) {
+            $this->toast($e->getMessage(), 'error');
+
+            return back();
+        }
+        $this->toast("Dispositivo «{$device->name}» reactivado. Ya puede marcar al iniciar sesión.");
 
         return back();
     }

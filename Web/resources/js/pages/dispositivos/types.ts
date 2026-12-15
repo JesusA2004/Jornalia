@@ -23,6 +23,7 @@ export type DeviceRow = {
     integrity_flags: string[];
     integrity_reported_at: string | null;
     is_corporate: boolean;
+    is_own: boolean;
     status: DeviceStatus;
     created_at: string | null;
     last_seen_at: string | null;

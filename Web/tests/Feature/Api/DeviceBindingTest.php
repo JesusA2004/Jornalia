@@ -90,3 +90,34 @@ it('la sesión móvil vence al terminar el día', function () {
     app('auth')->forgetGuards();
     $this->withToken($login->json('data.token'))->getJson('/api/v1/profile')->assertUnauthorized();
 });
+
+it('reactiva un teléfono revocado por error y vuelve a marcar sin re-vincularse', function () {
+    loginFrom($this, $this->user, $uuid = (string) Str::uuid(), 'hw-uno')->assertOk();
+    $device = Device::query()->where('device_uuid', $uuid)->firstOrFail();
+    app(DeviceService::class)->revoke($this->hr, $device, 'Revocado por error');
+
+    $this->actingAs($this->hr)
+        ->post("/dispositivos/{$device->id}/reactivar", ['reason' => 'Se revocó por error'])
+        ->assertRedirect();
+
+    $device->refresh();
+    expect($device->status)->toBe(DeviceStatus::Approved)
+        ->and($device->revoked_at)->toBeNull()
+        ->and(AuditLog::query()->where('action', 'device.reactivated')->exists())->toBeTrue();
+
+    $again = loginFrom($this, $this->user, $uuid, 'hw-uno')->assertOk();
+    expect($again->json('data.device.status'))->toBe('approved');
+});
+
+it('no autoriza el propio teléfono y lo avisa sin error de servidor', function () {
+    config(['integrity.auto_approve_first_device' => false]);
+    $own = Device::query()->create([
+        'organization_id' => $this->org->id, 'user_id' => $this->hr->id, 'device_uuid' => (string) Str::uuid(),
+        'secret' => base64_encode(random_bytes(32)), 'status' => DeviceStatus::Pending, 'name' => 'Mío', 'platform' => 'android',
+        'app_version' => '1.0.0', 'biometric_available' => true,
+    ]);
+
+    $this->actingAs($this->hr)->post("/dispositivos/{$own->id}/autorizar")->assertRedirect();
+
+    expect($own->fresh()->status)->toBe(DeviceStatus::Pending);
+});

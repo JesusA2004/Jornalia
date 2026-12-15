@@ -170,6 +170,30 @@ final class DeviceService
     }
 
     /**
+     * Reactiva un teléfono revocado por error: vuelve a quedar autorizado con su
+     * mismo secreto (el teléfono marca de nuevo al iniciar sesión). Mismas reglas
+     * que autorizar: sin autoautorización ni personal dado de baja; si el
+     * colaborador tiene otro teléfono activo, ése se revoca (uno a uno).
+     */
+    public function reactivate(User $by, Device $device, string $reason): Device
+    {
+        if ($device->status !== DeviceStatus::Revoked) {
+            throw new AttendanceException('device_not_revoked', 'Sólo se reactivan dispositivos revocados.', 422);
+        }
+        $previousReason = $device->revoke_reason;
+        $device->forceFill([
+            'revoked_at' => null, 'revoked_by' => null, 'revoke_reason' => null, 'replaced_by_device_id' => null,
+        ]);
+        $this->approve($by, $device);
+        $this->audit->log('device.reactivated', $device, 'Dispositivo reactivado: '.$device->name, [
+            'reason' => $reason,
+            'previous_revoke_reason' => $previousReason,
+        ]);
+
+        return $device;
+    }
+
+    /**
      * Revoca el teléfono (baja lógica, nunca se borra) y cierra las sesiones de la
      * app emitidas para él; los marcajes ya registrados con ese dispositivo se conservan.
      */

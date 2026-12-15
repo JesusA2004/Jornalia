@@ -98,6 +98,7 @@ Route::prefix('dispositivos')->name('dispositivos.')->group(function () {
     Route::get('/', [DeviceController::class, 'index'])->name('index');
     Route::post('{device}/autorizar', [DeviceController::class, 'approve'])->whereNumber('device')->name('approve');
     Route::post('{device}/revocar', [DeviceController::class, 'revoke'])->whereNumber('device')->name('revoke');
+    Route::post('{device}/reactivar', [DeviceController::class, 'reactivate'])->whereNumber('device')->name('reactivate');
     Route::patch('{device}/corporativo', [DeviceController::class, 'corporate'])->whereNumber('device')->name('corporate');
 
     // Kioscos de sucursal (sin borrado físico: revocar y generar nuevo código).
