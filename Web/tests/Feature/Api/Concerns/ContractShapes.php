@@ -35,7 +35,7 @@ final class ContractShapes
         ];
         $ackDoc = ['id' => 'int', 'code' => 'string', 'title' => 'string', 'version' => 'string', 'body_markdown' => 'string', 'published_at' => 'datetime'];
         $profile = [
-            'user' => ['id' => 'int', 'name' => 'string', 'email' => 'string'],
+            'user' => ['id' => 'int', 'name' => 'string', 'email' => '?string', 'username' => '?string'],
             'organization' => ['id' => 'int', 'name' => 'string', 'timezone' => 'string'],
             'employee' => ['?', [
                 'id' => 'int', 'employee_number' => 'string', 'full_name' => 'string', 'first_name' => 'string',
