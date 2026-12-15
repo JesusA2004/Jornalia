@@ -689,8 +689,12 @@
 
 /* ------------------------------------------- Movimiento: componentes -- */
 @keyframes dial-sweep {
+    from {
+        rotate: var(--dial-from);
+    }
+
     to {
-        transform: rotate(360deg);
+        rotate: calc(var(--dial-from) + 360deg);
     }
 }
 
@@ -723,9 +727,24 @@
         --tw-ease: var(--ease-standard);
     }
 
-    /* Esfera del panel de acceso: segundero cian que barre en 60 s. */
-    .dial-hand {
+    /* Esfera del panel de acceso (ClockDial): manecillas a la hora real. */
+    .clock-dial__hand {
+        transform-box: view-box;
         transform-origin: 50% 50%;
-        animation: dial-sweep 60s linear infinite;
+        rotate: var(--dial-from);
+        animation: dial-sweep var(--dial-period) linear infinite;
+    }
+
+    /* Acceso: el formulario entra escalonado una sola vez. */
+    [data-auth-form] > * {
+        animation: enter-rise 520ms var(--ease-standard) both;
+    }
+
+    [data-auth-form] > *:nth-child(2) {
+        animation-delay: 70ms;
+    }
+
+    [data-auth-form] > *:nth-child(n + 3) {
+        animation-delay: 140ms;
     }
 }

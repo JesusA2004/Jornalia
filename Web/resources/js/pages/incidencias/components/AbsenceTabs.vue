@@ -58,9 +58,9 @@ function isActive(href: string): boolean {
             :aria-current="isActive(tab.href) ? 'page' : undefined"
             :class="
                 cn(
-                    'inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-standard hover:bg-card hover:text-foreground',
+                    'inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-standard hover:bg-card/60 hover:text-foreground dark:hover:bg-surface-3/60',
                     isActive(tab.href) &&
-                        'bg-card text-foreground shadow-elev-1 ring-1 ring-border',
+                        'bg-card text-foreground shadow-elev-1 ring-1 ring-border dark:bg-surface-3 [&_svg]:text-brand-ink dark:[&_svg]:text-brand-strong',
                 )
             "
         >

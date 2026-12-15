@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { FileCheck2, Fingerprint, Scale } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
+import ClockDial from '@/components/app/ClockDial.vue';
 import { BRAND } from '@/lib/brand';
 
 defineProps<{
@@ -21,11 +22,14 @@ const principles = [
     <div
         class="grid min-h-svh bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
     >
-        <!-- Panel institucional (sin imágenes ni decoración) -->
+        <!-- Panel institucional: la esfera marca la hora real del equipo. -->
         <aside
-            class="hidden bg-brand-panel text-brand-panel-foreground lg:flex lg:flex-col"
+            class="relative hidden overflow-hidden bg-brand-panel text-brand-panel-foreground lg:flex lg:flex-col"
         >
-            <div class="flex flex-1 flex-col p-10 xl:p-14">
+            <ClockDial
+                class="pointer-events-none absolute top-1/2 -right-[22%] w-[78%] max-w-[44rem] -translate-y-[58%] text-brand-panel-foreground"
+            />
+            <div class="relative flex flex-1 flex-col p-10 xl:p-14">
                 <AppLogo size="md" inverted />
 
                 <div class="mt-auto max-w-md space-y-8 pb-4">
@@ -45,7 +49,7 @@ const principles = [
                         <li
                             v-for="item in principles"
                             :key="item.title"
-                            class="flex items-center gap-3 text-sm text-white/80"
+                            class="flex items-center gap-3 text-sm text-brand-panel-foreground/80"
                         >
                             <component
                                 :is="item.icon"
@@ -57,7 +61,7 @@ const principles = [
                     </ul>
                 </div>
 
-                <p class="mt-10 text-xs text-white/50">
+                <p class="mt-10 text-xs text-brand-panel-foreground/50">
                     © {{ year }} {{ BRAND.name }} · Acceso exclusivo para
                     personal autorizado.
                 </p>
@@ -74,7 +78,7 @@ const principles = [
             <div
                 class="flex flex-1 items-start justify-center px-4 pt-8 pb-10 sm:items-center sm:px-10 lg:py-12"
             >
-                <div class="w-full max-w-[24rem] space-y-7">
+                <div data-auth-form class="w-full max-w-[24rem] space-y-7">
                     <div class="space-y-1.5">
                         <h1
                             v-if="title"
