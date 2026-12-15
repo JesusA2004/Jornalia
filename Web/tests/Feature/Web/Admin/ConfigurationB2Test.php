@@ -104,7 +104,8 @@ it('el aviso de privacidad exige PDF para publicarse y queda versionado e inmuta
     $this->actingAs($this->admin)->get('/configuracion/documentos')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('documents.0.file_sha256', $doc->file_sha256)
             ->where('registration_codes.0.code', 'AVISO_PRIVACIDAD')
-            ->where('registration_codes.0.pdf_required', true));
+            ->where('registration_codes.0.pdf_required', true)
+            ->where('registration_codes.2.code', 'BIOMETRIA'));
 });
 
 it('configura la ubicación por puesto con bitácora', function () {

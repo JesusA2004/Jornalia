@@ -28,6 +28,8 @@ class PolicyDocumentController extends AdminController
     public const REGISTRATION_CODES = [
         RegistrationDocuments::PRIVACY => 'Aviso de privacidad para colaboradores',
         RegistrationDocuments::AGREEMENT => 'Convenio de registro electrónico',
+        // Consentimiento para registrar el rostro desde la app (config biometrics.enrollment.consent_document_code).
+        'BIOMETRIA' => 'Consentimiento biométrico (rostro)',
     ];
 
     /** Documentos que no pueden publicarse sin su PDF oficial. */
