@@ -292,6 +292,22 @@ final class AttendanceDays
                 $pauses[] = [$open, null];
             }
         }
+        // Marcajes reconocidos del día, en orden (Registro de asistencia). Sin
+        // entrada reconocida se toman los de la fecha civil del centro de trabajo.
+        $punches = [];
+        if ($events !== null) {
+            $windowStart = $summary->first_in !== null ? CarbonImmutable::instance($summary->first_in) : null;
+            $windowEnd = $windowStart === null ? null : ($summary->last_out !== null ? CarbonImmutable::instance($summary->last_out) : $windowStart->addHours(20));
+            foreach ($events as $event) {
+                $inDay = $windowStart !== null
+                    ? $event->time->gte($windowStart) && $event->time->lte($windowEnd)
+                    : $event->time->setTimezone($p->timezone)->toDateString() === $date;
+                if ($inDay) {
+                    $punches[] = ['type' => $event->type->value, 'at' => ReportFormat::iso($event->time)];
+                }
+            }
+        }
+
         $mealPause = (int) ($ctx['mealPause'] ?? 0);
         $meal = $mealPause > 0 ? ($pauses[$mealPause - 1] ?? null) : null;
         $rest = array_values(array_filter($pauses, fn ($pause, $i) => $i !== $mealPause - 1, ARRAY_FILTER_USE_BOTH));
@@ -378,6 +394,8 @@ final class AttendanceDays
             '_leave' => $status === WorkdayStatus::Leave ? 1 : 0,
             '_holiday' => in_array($status, [WorkdayStatus::Holiday, WorkdayStatus::HolidayWorked], true) ? 1 : 0,
             '_incidences' => $incidenceItems,
+            '_punches' => $punches,
+            '_subdepartment' => $assignment?->subdepartment_id ? ($this->catalogs['departments'][$assignment->subdepartment_id]->name ?? null) : null,
             '_employee_key' => $employee->id,
             '_employee_label' => $name.($employee->employee_number ? ' · Núm. '.$employee->employee_number : ''),
             '_week_key' => $weekStart->toDateString(),

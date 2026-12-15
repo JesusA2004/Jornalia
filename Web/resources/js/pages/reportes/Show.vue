@@ -191,7 +191,13 @@ const help = [
             <ExportDialog
                 :report="report.key"
                 :title="report.title"
-                :primary="report.key === 'lista_semanal' ? 'pdf' : 'xlsx'"
+                :primary="
+                    ['lista_semanal', 'registro_asistencia'].includes(
+                        report.key,
+                    )
+                        ? 'pdf'
+                        : 'xlsx'
+                "
                 :params="filters"
             />
         </template>

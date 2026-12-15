@@ -81,6 +81,12 @@ final class ReportController extends Controller
             $filters['from'] = $monday->toDateString();
             $filters['to'] = $monday->addDays(6)->toDateString();
         }
+        if (($definition->options['default'] ?? null) === 'last_month' && empty($filters['from']) && empty($filters['to'])) {
+            // Registro de asistencia: por omisión, el mes anterior completo.
+            $month = $this->scope->today()->startOfMonth()->subMonthNoOverflow();
+            $filters['from'] = $month->toDateString();
+            $filters['to'] = $month->endOfMonth()->toDateString();
+        }
         [$from, $to] = $this->scope->period($filters['from'] ?? null, $filters['to'] ?? null, $defaultDays, $definition->maxDays ?? 400);
 
         $params = ReportParameters::fromArray([...$filters, 'from' => $from->toDateString(), 'to' => $to->toDateString()], $this->scope->timezone(), $definition->maxDays);

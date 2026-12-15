@@ -57,19 +57,20 @@ beforeEach(function () {
     };
 });
 
-it('el índice muestra las 7 tarjetas en el orden de la captura y los filtros comunes', function () {
+it('el índice muestra las 8 tarjetas en orden (Registro de asistencia primero) y los filtros comunes', function () {
     $this->actingAs($this->hr)->get('/reportes')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('reportes/Index')
-            ->where('catalog.0.title', 'Asistencias')
-            ->where('catalog.0.description', 'Entradas, salidas y tiempo trabajado por día · equivale a «Hojas de asistencia»')
-            ->where('catalog.1.title', 'Entradas y salidas del día')
-            ->where('catalog.2.title', 'Lista semanal para firma')
-            ->where('catalog.3.title', 'Incidencias')
-            ->where('catalog.4.title', 'Horas extra')
-            ->where('catalog.5.title', 'Nómina NOI')
-            ->where('catalog.6.title', 'Reporte para inspección laboral')
-            ->has('catalog', 7)
+            ->where('catalog.0.title', 'Registro de asistencia')
+            ->where('catalog.1.title', 'Asistencias')
+            ->where('catalog.1.description', 'Entradas, salidas y tiempo trabajado por día · equivale a «Hojas de asistencia»')
+            ->where('catalog.2.title', 'Entradas y salidas del día')
+            ->where('catalog.3.title', 'Lista semanal para firma')
+            ->where('catalog.4.title', 'Incidencias')
+            ->where('catalog.5.title', 'Horas extra')
+            ->where('catalog.6.title', 'Nómina NOI')
+            ->where('catalog.7.title', 'Reporte para inspección laboral')
+            ->has('catalog', 8)
             ->has('options.branches')->has('options.departments')->has('options.positions')
             ->has('options.groups')->has('options.employees')->has('options.employee_statuses', 2)
             ->where('options.employee_total', 1));
@@ -125,7 +126,7 @@ it('la vista previa acepta la selección múltiple y rechaza colaboradores fuera
     $this->actingAs($this->hr)->get('/reportes/entradas_salidas?from=2026-11-17&to=2026-11-17&employee_ids[]=999999')->assertNotFound();
 });
 
-it('el PDF y el Excel llevan el encabezado institucional con ambos logotipos y la marca Mr. Clock', function () {
+it('el PDF y el Excel llevan el encabezado institucional sólo con el logotipo de Mr. Clock', function () {
     $this->actingAs($this->hr)->post('/reportes/exportar', ['report' => 'entradas_salidas', 'format' => 'pdf', 'from' => '2026-11-17', 'to' => '2026-11-17'])->assertRedirect();
     $this->actingAs($this->hr)->post('/reportes/exportar', ['report' => 'entradas_salidas', 'format' => 'xlsx', 'from' => '2026-11-17', 'to' => '2026-11-17'])->assertRedirect();
 
@@ -136,8 +137,11 @@ it('el PDF y el Excel llevan el encabezado institucional con ambos logotipos y l
     }
 
     $dataset = ($this->dataset)('entradas_salidas');
-    expect($dataset->header->logoDataUri())->toStartWith('data:image/png')
-        ->and($dataset->header->systemLogoDataUri())->toStartWith('data:image/png')
+    // No se repiten logotipos: ningún formato muestra el de Mr. Lana.
+    foreach (['institutional', 'weekly-sheet', 'attendance-record'] as $view) {
+        expect(file_get_contents(resource_path("views/reports/{$view}.blade.php")))->not->toContain('alt="Mr. Lana"');
+    }
+    expect($dataset->header->systemLogoDataUri())->toStartWith('data:image/png')
         ->and($dataset->header->systemName)->toBe('Mr. Clock')
         ->and(collect($dataset->header->lines())->pluck(0)->all())->toContain('Domicilio fiscal');
 });

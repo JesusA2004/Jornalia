@@ -25,7 +25,7 @@ final class ReportCatalog
     ];
 
     /** Orden del índice de Reportes (captura f05). */
-    private const ORDER = ['asistencia_detallada', 'entradas_salidas', 'lista_semanal', 'incidencias', 'horas_extra', 'noi_incidencias', 'inspeccion_laboral'];
+    private const ORDER = ['registro_asistencia', 'asistencia_detallada', 'entradas_salidas', 'lista_semanal', 'incidencias', 'horas_extra', 'noi_incidencias', 'inspeccion_laboral'];
 
     /** @var array<string, ReportDefinition>|null */
     private static ?array $cache = null;
@@ -118,6 +118,17 @@ final class ReportCatalog
          * }> $defs
          */
         $defs = [
+            'registro_asistencia' => [
+                'title' => 'Registro de asistencia', 'category' => 'asistencia', 'builder' => 'record', 'max_days' => 92, 'landscape' => false,
+                'description' => 'Tarjeta por colaborador: entradas, salidas, tiempo, saldo y retardo, con firma · PDF por lote',
+                'options' => ['default' => 'last_month'], 'groupings' => $byEmployee,
+                'columns' => [
+                    ...$emp(),
+                    new C('date_label', 'Fecha', width: 18), new C('punches', 'Entradas y salidas', width: 22), new C('status_label', 'Estado', width: 11),
+                    new C('worked_minutes', 'Tiempo', 'minutes', sum: true, width: 7), new C('balance_minutes', 'Saldo', 'minutes', sum: true, width: 7),
+                    new C('late_minutes', 'Retardo', 'minutes', sum: true, width: 7), new C('early_leave_minutes', 'Salida anticipada', 'minutes', sum: true, width: 8),
+                ],
+            ],
             'asistencia_detallada' => [
                 'title' => 'Asistencias', 'category' => 'asistencia', 'builder' => 'days',
                 'description' => 'Entradas, salidas y tiempo trabajado por día · equivale a «Hojas de asistencia»',

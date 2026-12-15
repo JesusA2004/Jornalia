@@ -4,6 +4,7 @@ import {
     ArrowRight,
     CalendarDays,
     ChartColumnBig,
+    ClipboardList,
     FileText,
     Fingerprint,
     Pencil,
@@ -30,6 +31,7 @@ defineOptions({
 defineProps<ReportIndexProps>();
 
 const ICON: Record<string, LucideIcon> = {
+    registro_asistencia: ClipboardList,
     asistencia_detallada: CalendarDays,
     entradas_salidas: Fingerprint,
     lista_semanal: Pencil,

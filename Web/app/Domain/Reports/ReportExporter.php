@@ -4,12 +4,14 @@ namespace App\Domain\Reports;
 
 use App\Domain\Attendance\IntegrityChains;
 use App\Domain\Attendance\IntegrityVerifier;
+use App\Domain\Reports\Builders\AttendanceRecords;
 use App\Domain\Reports\Builders\WeeklySheets;
 use App\Domain\Reports\Dataset\ReportDataset;
 use App\Domain\Reports\Dataset\ReportHeaderFactory;
 use App\Domain\Reports\Definition\ReportDefinition;
 use App\Domain\Reports\Layouts\ReportLayoutRegistry;
 use App\Domain\Reports\Noi\NoiConfig;
+use App\Domain\Reports\Rendering\AttendanceRecordPdf;
 use App\Domain\Reports\Rendering\CsvRenderer;
 use App\Domain\Reports\Rendering\PdfRenderer;
 use App\Domain\Reports\Rendering\ReportRenderer;
@@ -37,6 +39,8 @@ final class ReportExporter
         private readonly WeeklySheets $weekly,
         private readonly WeeklySheetPdf $weeklyPdf,
         private readonly SignedSheets $signedSheets,
+        private readonly AttendanceRecords $records,
+        private readonly AttendanceRecordPdf $recordPdf,
     ) {}
 
     /**
@@ -93,6 +97,12 @@ final class ReportExporter
             }
             $rowCount = count($sheets);
             $dataSha = hash('sha256', implode('|', array_map(fn ($s) => $s['folio'].':'.$s['seal'], $sheets)));
+        } elseif ($definition->builder === 'record' && $export->format === 'pdf') {
+            // Registro de asistencia: una tarjeta (una o más páginas) por colaborador.
+            $records = iterator_to_array($this->records->records($params, $user), false);
+            $this->recordPdf->render($records, $dataset->header, $params, $absolute);
+            $rowCount = array_sum(array_map(fn ($r) => count($r['days']), $records));
+            $dataSha = hash('sha256', (string) json_encode($records, JSON_UNESCAPED_UNICODE));
         } else {
             $this->renderer((string) $export->format)->render($dataset, $this->layouts->for($definition), $absolute);
             $rowCount = $dataset->rowCount();

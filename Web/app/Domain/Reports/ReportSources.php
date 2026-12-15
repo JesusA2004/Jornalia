@@ -4,6 +4,7 @@ namespace App\Domain\Reports;
 
 use App\Domain\Reports\Builders\AttendanceAggregates;
 use App\Domain\Reports\Builders\AttendanceDays;
+use App\Domain\Reports\Builders\AttendanceRecords;
 use App\Domain\Reports\Builders\EvidenceReport;
 use App\Domain\Reports\Builders\OvertimeReport;
 use App\Domain\Reports\Builders\WeeklySheets;
@@ -29,6 +30,7 @@ final class ReportSources
         private readonly NoiExport $noi,
         private readonly OvertimeReport $overtime,
         private readonly WeeklySheets $weekly,
+        private readonly AttendanceRecords $records,
     ) {}
 
     /**
@@ -59,6 +61,7 @@ final class ReportSources
             }),
             'evidence' => fn () => $this->evidence->rows($p, $user),
             'weekly' => fn () => $this->weekly->rows($p, $user),
+            'record' => fn () => $this->records->rows($p, $user),
             'noi' => fn () => $this->noi->rows($p, $user),
             default => throw new InvalidArgumentException("Constructor de reporte desconocido: {$d->builder}"),
         };
