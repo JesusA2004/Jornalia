@@ -171,8 +171,8 @@
     --background: #fafafa;
     --foreground: #0a0a0a;
     --surface-1: #ffffff;
-    --surface-2: #fafafa;
-    --surface-3: #f4f4f5;
+    --surface-2: #eff0f2;
+    --surface-3: #e6e7ea;
     --card: var(--surface-1);
     --card-foreground: var(--foreground);
     --popover: #ffffff;
@@ -189,7 +189,7 @@
     --muted: #fafafa;
     --muted-foreground: #6e6e73;
     --subtle-foreground: #8a8a8f;
-    --accent: #f4f4f5;
+    --accent: #e8e9ec;
     --accent-foreground: #0a0a0a;
 
     /* Marca: cian #3ACDDE (acento único: foco, activo, enlaces, cifras clave) */
