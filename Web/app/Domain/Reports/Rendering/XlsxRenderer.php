@@ -73,9 +73,9 @@ final class XlsxRenderer implements ReportRenderer
         $sheet->setSheetView((new SheetView)->withFreezeRow($headerRow + 1));
         $sheet->setPrintTitleRows('$'.$headerRow.':$'.$headerRow);
 
-        // Logotipo Mr. Lana y logotipo mr.clock (sin modificarlos), lado a lado.
+        // Sólo el logotipo de Mr. Clock (sin modificarlo); no se repiten logotipos.
         $logos = [];
-        foreach ([$header->logoPath, $header->systemLogoPath] as $logo) {
+        foreach ([$header->systemLogoPath] as $logo) {
             if ($logo !== null && is_file($logo)) {
                 [$w, $h] = @getimagesize($logo) ?: [1200, 467];
                 $height = 44;

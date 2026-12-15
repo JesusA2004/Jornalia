@@ -18,7 +18,6 @@
         #page-header table { width: 100%; border-collapse: collapse; }
         #page-header td { vertical-align: middle; padding: 0; }
         .logo { height: 26pt; }
-        .logo-sys { height: 21pt; margin-left: 6pt; }
         .addr { font-size: 7.4pt; color: #374151; margin-top: 1pt; }
         .org { font-size: 8pt; font-weight: bold; color: #111827; }
         .doc-title { font-size: 9.5pt; font-weight: bold; color: #0f3f3f; margin-bottom: 1pt; }
@@ -70,13 +69,10 @@
     <table>
         <tr>
             <td style="width: 30%; white-space: nowrap">
-                @if ($logo)
-                    <img src="{{ $logo }}" class="logo" alt="Mr. Lana">
+                @if ($systemLogo)
+                    <img src="{{ $systemLogo }}" class="logo" alt="Mr. Clock">
                 @else
                     <span class="org">{{ $header->organizationName }}</span>
-                @endif
-                @if ($systemLogo)
-                    <img src="{{ $systemLogo }}" class="logo logo-sys" alt="Mr. Clock">
                 @endif
             </td>
             <td style="width: 44%; padding-left: 8pt">

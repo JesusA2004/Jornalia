@@ -12,8 +12,7 @@
 
         table.head { width: 100%; border-collapse: collapse; }
         table.head td { padding: 0; vertical-align: top; }
-        .logo-lana { height: 39pt; }
-        .logo-clock { height: 33pt; margin-left: 13pt; margin-top: 4pt; }
+        .logo-clock { height: 36pt; margin-top: 2pt; }
         .org { font-size: 11.6pt; font-weight: bold; color: #1d2a27; margin-top: 1pt; }
         .addr { font-size: 9.3pt; color: #33403d; margin-top: 2pt; line-height: 1.15; }
         .title { font-size: 10.6pt; font-weight: bold; color: #0d3e43; text-align: right; margin-top: 6pt; }
@@ -48,7 +47,6 @@
         <table class="head">
             <tr>
                 <td style="width: 30.3%; white-space: nowrap">
-                    @if ($logo)<img src="{{ $logo }}" class="logo-lana" alt="Mr. Lana">@endif
                     @if ($systemLogo)<img src="{{ $systemLogo }}" class="logo-clock" alt="Mr. Clock">@endif
                 </td>
                 <td style="width: 41.3%">

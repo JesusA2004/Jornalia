@@ -77,7 +77,6 @@ final class PdfRenderer implements ReportRenderer
             'totalList' => $totalList,
             'truncated' => $truncated,
             'maxRows' => $max,
-            'logo' => $dataset->header->logoDataUri(),
             'systemLogo' => $dataset->header->systemLogoDataUri(),
             'primary' => $layout->primaryColor(),
             'accent' => $layout->accentColor(),

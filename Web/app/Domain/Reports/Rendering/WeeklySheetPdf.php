@@ -25,7 +25,6 @@ final class WeeklySheetPdf
         $pdf = Pdf::loadView('reports.weekly-sheet', [
             'sheets' => $sheets,
             'header' => $header,
-            'logo' => $header->logoDataUri(),
             'systemLogo' => $header->systemLogoDataUri(),
             'generatedAt' => now()->setTimezone($header->timezone)->format('d/m/Y H:i'),
         ])->setPaper('letter', 'landscape');
