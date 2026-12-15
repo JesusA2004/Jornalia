@@ -17,7 +17,7 @@ const basePackage = process.env.ANDROID_PACKAGE ?? 'mx.mrlana.asistencias';
 const packageId = variant === 'production' ? basePackage : `${basePackage}.${variant === 'development' ? 'dev' : 'preview'}`;
 const appName =
   variant === 'production' ? 'Mr. Clock' : `Mr. Clock (${variant === 'development' ? 'Dev' : 'Preview'})`;
-const easProjectId = process.env.EAS_PROJECT_ID;
+const easProjectId = process.env.EAS_PROJECT_ID ?? 'c18df45d-1646-4d9a-9837-3c32a0744acb';
 
 /**
  * Firebase (FCM HTTP v1), igual que la app de Auditoría: se usa
@@ -40,6 +40,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: appName,
   slug: process.env.APP_SLUG ?? 'mr-lana-asistencias',
+  owner: 'zuriel2026s-team',
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/brand/icon.png',

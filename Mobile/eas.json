@@ -29,7 +29,7 @@
         "APP_VARIANT": "production",
         "ANDROID_PACKAGE": "mx.mrclock.asistencias.qa",
         "EXPO_PUBLIC_API_URL": "https://asistencias.mr-lana.com/api/v1",
-        "EAS_PROJECT_ID": "REEMPLAZA-con-el-id-de-eas-init"
+        "EAS_PROJECT_ID": "c18df45d-1646-4d9a-9837-3c32a0744acb"
       }
     },
 
@@ -41,7 +41,7 @@
         "APP_VARIANT": "production",
         "ANDROID_PACKAGE": "mx.mrclock.asistencias",
         "EXPO_PUBLIC_API_URL": "https://mrclock.mr-lana.com/api/v1",
-        "EAS_PROJECT_ID": "REEMPLAZA-con-el-id-de-eas-init"
+        "EAS_PROJECT_ID": "c18df45d-1646-4d9a-9837-3c32a0744acb"
       }
     }
   },
