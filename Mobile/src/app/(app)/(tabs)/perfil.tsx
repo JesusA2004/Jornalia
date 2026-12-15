@@ -12,6 +12,7 @@ import { useFaceStatus } from '@/features/face/useFaceStatus';
 import { usePinFlag } from '@/features/signature/pinFlag';
 import { useWorkLocation } from '@/features/location/LocationProvider';
 import { useSync } from '@/features/offline/SyncProvider';
+import { useAppUpdate } from '@/features/updates/useAppUpdate';
 import { canProtectWithBiometrics } from '@/storage/secure';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
@@ -22,6 +23,7 @@ export default function ProfileScreen() {
   const sync = useSync();
   const loc = useWorkLocation();
   const face = useFaceStatus();
+  const update = useAppUpdate();
   const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -164,6 +166,13 @@ export default function ProfileScreen() {
           title="Envío de marcajes"
           subtitle={sync.summary.pending ? `${sync.summary.pending} por enviar` : 'Todo enviado'}
           onPress={() => router.push('/sincronizacion')}
+        />
+        <ListRow
+          icon="refresh"
+          iconTone="info"
+          title="Actualizar app"
+          subtitle={update.state === 'checking' ? 'Buscando…' : update.state === 'downloading' ? 'Descargando…' : 'Buscar versión nueva'}
+          onPress={update.state === 'idle' ? () => void update.check() : undefined}
           last
         />
       </Card>

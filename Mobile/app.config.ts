@@ -42,6 +42,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: process.env.APP_SLUG ?? 'mr-lana-asistencias',
   owner: 'zuriel2026s-team',
   version: '1.0.0',
+  // EAS Update: los builds reciben actualizaciones del canal de su perfil
+  // (eas.json) mientras compartan la misma versión nativa (runtimeVersion).
+  runtimeVersion: { policy: 'appVersion' },
+  updates: {
+    url: `https://u.expo.dev/${easProjectId}`,
+    checkAutomatically: 'ON_LOAD',
+    fallbackToCacheTimeout: 0,
+  },
   orientation: 'portrait',
   icon: './assets/brand/icon.png',
   scheme: 'mrlanaasistencias',
