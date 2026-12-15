@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domain\Security\PermissionCatalog;
+use App\Notifications\SetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -125,6 +126,12 @@ class User extends Authenticatable
     public function devices(): HasMany
     {
         return $this->hasMany(Device::class);
+    }
+
+    /** Enlace de contraseña en español y con la marca de Mr. Clock. */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify((new SetPasswordNotification($token))->locale('es'));
     }
 
     public function isActive(): bool

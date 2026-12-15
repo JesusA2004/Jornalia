@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\SetPasswordNotification;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
 
@@ -22,7 +22,7 @@ test('reset password link can be requested', function () {
 
     $this->post(route('password.email'), ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentTo($user, SetPasswordNotification::class);
 });
 
 test('reset password screen can be rendered', function () {
@@ -32,7 +32,7 @@ test('reset password screen can be rendered', function () {
 
     $this->post(route('password.email'), ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
+    Notification::assertSentTo($user, SetPasswordNotification::class, function ($notification) {
         $response = $this->get(route('password.reset', $notification->token));
 
         $response->assertOk();
@@ -48,7 +48,7 @@ test('password can be reset with valid token', function () {
 
     $this->post(route('password.email'), ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+    Notification::assertSentTo($user, SetPasswordNotification::class, function ($notification) use ($user) {
         $response = $this->post(route('password.update'), [
             'token' => $notification->token,
             'email' => $user->email,
@@ -75,4 +75,22 @@ test('password cannot be reset with invalid token', function () {
     ]);
 
     $response->assertSessionHasErrors('email');
+});
+
+test('el correo de contraseña va en español, con el logo de Mr. Clock y el usuario', function () {
+    $user = User::factory()->create(['name' => 'Jesús Arizmendi', 'username' => 'Jesús Arizmendi', 'last_login_at' => null]);
+
+    $mail = (new SetPasswordNotification('token-de-prueba'))->locale('es')->toMail($user);
+    $html = (string) $mail->render();
+
+    expect($mail->subject)->toBe('Crea tu contraseña de Mr. Clock')
+        ->and($html)->toContain('¡Hola, Jesús!')
+        ->and($html)->toContain('Crear mi contraseña')
+        ->and($html)->toContain('/brand/mrclock.png')
+        ->and($html)->toContain('Jesús Arizmendi')
+        ->and($html)->not->toContain('Reset Password')
+        ->and($html)->not->toContain('Hello!');
+
+    $user->forceFill(['last_login_at' => now()])->save();
+    expect((new SetPasswordNotification('t'))->toMail($user->fresh())->subject)->toBe('Restablece tu contraseña de Mr. Clock');
 });
