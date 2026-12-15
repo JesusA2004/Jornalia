@@ -143,7 +143,7 @@ defineOptions({
                 'password_confirmation',
                 'current_password',
             ]"
-            class="grid gap-5"
+            class="grid gap-5 md:grid-cols-2 xl:grid-cols-3"
             v-slot="{ errors, processing, recentlySuccessful }"
         >
             <FormField
@@ -161,7 +161,7 @@ defineOptions({
                 />
             </FormField>
 
-            <div class="grid gap-5 sm:grid-cols-2">
+            <div class="contents">
                 <FormField
                     label="Nueva contraseña"
                     :error="errors.password"
@@ -197,7 +197,9 @@ defineOptions({
                 </FormField>
             </div>
 
-            <div class="flex items-center gap-3 border-t pt-5">
+            <div
+                class="flex items-center gap-3 border-t pt-5 md:col-span-2 xl:col-span-3"
+            >
                 <Button
                     :disabled="processing"
                     data-test="update-password-button"

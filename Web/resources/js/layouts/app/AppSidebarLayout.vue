@@ -28,7 +28,7 @@ withDefaults(defineProps<Props>(), {
                 <AppSidebarHeader :breadcrumbs="breadcrumbs" />
                 <div
                     id="contenido"
-                    class="mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-8"
+                    class="flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:py-8 xl:px-8 2xl:px-10"
                 >
                     <slot />
                 </div>

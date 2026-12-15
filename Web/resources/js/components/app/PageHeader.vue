@@ -77,6 +77,7 @@ withDefaults(
             <div class="flex min-w-0 items-start gap-4">
                 <div
                     v-if="icon"
+                    data-header-icon
                     class="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep text-brand shadow-elev-1 ring-1 ring-brand/30 ring-inset sm:flex"
                 >
                     <component :is="icon" class="icon-lg" aria-hidden="true" />

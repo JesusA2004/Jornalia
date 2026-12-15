@@ -49,7 +49,7 @@ const user = computed(() => page.props.auth.user);
         <Form
             v-bind="ProfileController.update.form()"
             :options="{ preserveScroll: true }"
-            class="grid gap-5"
+            class="grid gap-5 md:grid-cols-2"
             v-slot="{ errors, processing, recentlySuccessful }"
         >
             <FormField
@@ -89,7 +89,7 @@ const user = computed(() => page.props.auth.user);
                 />
             </FormField>
 
-            <div class="flex items-center gap-3 border-t pt-5">
+            <div class="flex items-center gap-3 border-t pt-5 md:col-span-2">
                 <Button
                     :disabled="processing"
                     data-test="update-profile-button"

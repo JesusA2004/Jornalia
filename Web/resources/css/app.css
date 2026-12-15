@@ -569,6 +569,7 @@
         *::after {
             animation-duration: 0.01ms !important;
             animation-iteration-count: 1 !important;
+            animation-delay: 0s !important;
             transition-duration: 0.01ms !important;
             scroll-behavior: auto !important;
         }
@@ -746,5 +747,182 @@
 
     [data-auth-form] > *:nth-child(n + 3) {
         animation-delay: 140ms;
+    }
+}
+
+/* --------------------------------------- Movimiento: superficies -- */
+@keyframes row-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes shimmer {
+    to {
+        transform: translateX(100%);
+    }
+}
+
+/* Destello que recorre los esqueletos de carga. */
+@utility skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(
+            90deg,
+            transparent,
+            rgb(255 255 255 / 0.6),
+            transparent
+        );
+        animation: shimmer 1.4s var(--ease-standard) infinite;
+    }
+
+    @variant dark {
+        &::after {
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgb(255 255 255 / 0.07),
+                transparent
+            );
+        }
+    }
+}
+
+/*
+ * Fuera de capa a propósito: debe ganar a las utilidades de sombra
+ * (`shadow-elev-1`, `shadow-sm`) que traen los componentes.
+ */
+@media (hover: hover) {
+    /*
+     * Secciones, tarjetas y KPI: al pasar el cursor el borde toma un tinte
+     * cian y la sombra crece. Las que son enlace además se elevan (arriba).
+     */
+    [data-slot='section-card'],
+    [data-slot='kpi-tile'],
+    div[data-slot='card'] {
+        transition:
+            transform var(--duration-slow) var(--ease-standard),
+            box-shadow var(--duration-slow) var(--ease-standard),
+            border-color var(--duration-slow) var(--ease-standard);
+    }
+
+    [data-slot='section-card']:not([class*='bg-transparent']):hover,
+    div[data-slot='card']:hover {
+        border-color: color-mix(in oklch, var(--brand) 28%, var(--border));
+        box-shadow: var(--elev-2);
+    }
+
+    [data-slot='kpi-tile']:hover {
+        border-color: color-mix(in oklch, var(--brand) 40%, var(--border));
+        box-shadow: var(--elev-2);
+    }
+
+    /* Ícono del KPI y del encabezado: pequeño giro al pasar. */
+    [data-slot='kpi-tile'] [data-kpi-icon],
+    [data-slot='page-header'] [data-header-icon] {
+        transition:
+            transform var(--duration-slow) var(--ease-emphasized),
+            box-shadow var(--duration-slow) var(--ease-standard);
+    }
+
+    [data-slot='kpi-tile']:hover [data-kpi-icon] {
+        transform: scale(1.1) rotate(-6deg);
+    }
+
+    [data-slot='page-header'] [data-header-icon]:hover {
+        transform: rotate(-8deg) scale(1.05);
+        box-shadow:
+            var(--elev-2),
+            0 0 0 4px color-mix(in oklch, var(--brand) 18%, transparent);
+    }
+
+    /* Enlaces dentro de celdas: tinta cian legible y subrayado que aparece. */
+    [data-slot='table-cell']
+        a:not([data-slot], [class*='inline-flex'], [class*='rounded']) {
+        text-decoration-line: underline;
+        text-decoration-color: transparent;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 4px;
+        transition:
+            color var(--duration-base) var(--ease-standard),
+            text-decoration-color var(--duration-base) var(--ease-standard);
+    }
+
+    [data-slot='table-cell']
+        a:not([data-slot], [class*='inline-flex'], [class*='rounded']):hover {
+        color: var(--brand-ink);
+        text-decoration-color: color-mix(
+            in oklch,
+            var(--brand) 70%,
+            transparent
+        );
+    }
+
+    /* Insignias de estado: se avivan con un halo de su propio color. */
+    [data-slot='badge'],
+    [data-slot='status-badge'] {
+        transition:
+            color var(--duration-base) var(--ease-standard),
+            background-color var(--duration-base) var(--ease-standard),
+            box-shadow var(--duration-base) var(--ease-standard),
+            transform var(--duration-base) var(--ease-emphasized);
+    }
+
+    [data-slot='badge']:hover,
+    [data-slot='status-badge']:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 0 0 3px color-mix(in oklch, currentColor 14%, transparent);
+    }
+}
+
+@layer components {
+    /* Filas de tabla: entran escalonadas (sólo las primeras se retrasan). */
+    [data-slot='table-body'] > tr {
+        animation: row-in 320ms var(--ease-standard) both;
+    }
+
+    [data-slot='table-body'] > tr:nth-child(2) {
+        animation-delay: 25ms;
+    }
+
+    [data-slot='table-body'] > tr:nth-child(3) {
+        animation-delay: 50ms;
+    }
+
+    [data-slot='table-body'] > tr:nth-child(4) {
+        animation-delay: 75ms;
+    }
+
+    [data-slot='table-body'] > tr:nth-child(5) {
+        animation-delay: 100ms;
+    }
+
+    [data-slot='table-body'] > tr:nth-child(6) {
+        animation-delay: 125ms;
+    }
+
+    [data-slot='table-body'] > tr:nth-child(7) {
+        animation-delay: 150ms;
+    }
+
+    [data-slot='table-body'] > tr:nth-child(n + 8) {
+        animation-delay: 175ms;
+    }
+
+    /* Contenido de pestañas: entra suave al cambiar de pestaña. */
+    [data-slot='tabs-content'][data-state='active'] {
+        animation: enter-rise 360ms var(--ease-standard) both;
     }
 }

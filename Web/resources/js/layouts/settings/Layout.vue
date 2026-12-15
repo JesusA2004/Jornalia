@@ -83,7 +83,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
             </Link>
         </nav>
 
-        <div class="min-w-0 flex-1 lg:max-w-3xl">
+        <div class="min-w-0 flex-1">
             <div class="flex flex-col gap-6">
                 <slot />
             </div>

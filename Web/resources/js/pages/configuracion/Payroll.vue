@@ -517,7 +517,10 @@ const help: HelpStep[] = [
         </form>
 
         <SectionCard title="Pausa de comida" :icon="Utensils" divided>
-            <form class="grid gap-4 sm:max-w-md" @submit.prevent="saveMeal">
+            <form
+                class="grid items-end gap-4 md:grid-cols-2"
+                @submit.prevent="saveMeal"
+            >
                 <FormField
                     label="Pausa que corresponde a la comida"
                     required
@@ -536,7 +539,7 @@ const help: HelpStep[] = [
                     label="Confirmado por RH"
                     :disabled="!can.manage"
                 />
-                <div class="flex flex-wrap items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3 md:col-span-2">
                     <StatusBadge
                         v-if="!meal_pause.confirmed_by_hr"
                         status="pending"
