@@ -273,8 +273,7 @@
 
     /* Elevación (muy discreta, neutra) */
     --elev-1: 0 1px 2px 0 rgb(0 0 0 / 0.04);
-    --elev-2:
-        0 1px 2px 0 rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+    --elev-2: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
     --elev-3:
         0 2px 4px 0 rgb(0 0 0 / 0.05), 0 24px 48px -16px rgb(0 0 0 / 0.18);
 
@@ -609,5 +608,87 @@
         [data-slot='tabs-list'] {
             min-height: calc(2.5rem + 6px);
         }
+    }
+}
+
+/* ------------------------------------------------------- Movimiento -- */
+/*
+ * Destello: una franja de luz cian cruza el botón al pasar el cursor.
+ * Va detrás del contenido (z -1 dentro del `isolate` del botón).
+ */
+@utility btn-sheen {
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background: linear-gradient(
+            110deg,
+            transparent 30%,
+            color-mix(in oklch, var(--brand) 45%, transparent) 50%,
+            transparent 70%
+        );
+        transform: translateX(-130%);
+        transition: transform 700ms var(--ease-standard);
+    }
+
+    &:hover::after {
+        transform: translateX(130%);
+    }
+}
+
+@keyframes enter-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+        filter: blur(3px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+        filter: none;
+    }
+}
+
+@layer components {
+    /* Entrada escalonada de los bloques de cada página. */
+    #contenido > * {
+        animation: enter-rise 480ms var(--ease-standard) both;
+    }
+
+    #contenido > *:nth-child(2) {
+        animation-delay: 50ms;
+    }
+
+    #contenido > *:nth-child(3) {
+        animation-delay: 100ms;
+    }
+
+    #contenido > *:nth-child(4) {
+        animation-delay: 150ms;
+    }
+
+    #contenido > *:nth-child(n + 5) {
+        animation-delay: 200ms;
+    }
+
+    /* Tarjetas que son enlaces o botones: se elevan y se enciende el borde. */
+    a[data-slot='card'],
+    button[data-slot='card'],
+    [data-slot='card'][data-interactive] {
+        transition:
+            transform var(--duration-base) var(--ease-standard),
+            box-shadow var(--duration-base) var(--ease-standard),
+            border-color var(--duration-base) var(--ease-standard);
+    }
+
+    a[data-slot='card']:hover,
+    button[data-slot='card']:hover,
+    [data-slot='card'][data-interactive]:hover {
+        transform: translateY(-2px);
+        border-color: color-mix(in oklch, var(--brand) 55%, var(--border));
+        box-shadow: var(--elev-3);
     }
 }
