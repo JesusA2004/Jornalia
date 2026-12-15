@@ -760,7 +760,7 @@ defineExpose({ clearSelection });
                         "
                         :class="
                             cn(
-                                'group/row transition-colors duration-150 hover:bg-surface-2/80 data-[state=selected]:bg-primary-soft/50',
+                                'group/row transition-[background-color,box-shadow] duration-150 hover:bg-surface-2/80 hover:shadow-[inset_2px_0_0_var(--brand)] data-[state=selected]:bg-brand-soft/50 data-[state=selected]:shadow-[inset_2px_0_0_var(--brand)]',
                                 rowHref &&
                                     'cursor-pointer focus-visible:bg-surface-2/80 focus-visible:outline-none',
                             )

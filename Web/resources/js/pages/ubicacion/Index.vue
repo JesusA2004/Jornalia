@@ -556,7 +556,7 @@ const help: HelpStep[] = [
                                 type="button"
                                 :class="
                                     cn(
-                                        'flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none',
+                                        'flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
                                         selectedId === m.employee_id &&
                                             'bg-primary-soft/60',
                                     )

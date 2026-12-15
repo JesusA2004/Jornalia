@@ -186,7 +186,7 @@
 
     --secondary: #f4f4f5;
     --secondary-foreground: #0a0a0a;
-    --muted: #fafafa;
+    --muted: #f3f3f5;
     --muted-foreground: #6e6e73;
     --subtle-foreground: #8a8a8f;
     --accent: #e8e9ec;
@@ -504,12 +504,6 @@
         background-color: var(--scrollbar-thumb-hover);
     }
 
-    /* La barra lateral es oscura en ambos temas. */
-    [data-sidebar='sidebar'] {
-        --scrollbar-thumb: rgb(255 255 255 / 0.16);
-        --scrollbar-thumb-hover: rgb(255 255 255 / 0.3);
-    }
-
     body {
         @apply bg-background text-foreground;
         /* Contenido operativo a 14px, denso tipo Linear/Attio. */
@@ -690,5 +684,48 @@
         transform: translateY(-2px);
         border-color: color-mix(in oklch, var(--brand) 55%, var(--border));
         box-shadow: var(--elev-3);
+    }
+}
+
+/* ------------------------------------------- Movimiento: componentes -- */
+@keyframes dial-sweep {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@layer components {
+    /*
+     * Menús, selectores y popovers: entran con un leve desenfoque que se
+     * aclara y una curva con rebote corto; salen rápido. Ajusta las
+     * variables de `animate-in`/`animate-out` (tw-animate-css).
+     */
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='select-content'],
+    [data-slot='popover-content'],
+    [data-slot='hover-card-content'],
+    [data-slot='tooltip-content'] {
+        --tw-enter-blur: 3px;
+        --tw-animation-duration: 200ms;
+        --tw-ease: var(--ease-emphasized);
+    }
+
+    :is(
+        [data-slot='dropdown-menu-content'],
+        [data-slot='dropdown-menu-sub-content'],
+        [data-slot='select-content'],
+        [data-slot='popover-content'],
+        [data-slot='hover-card-content'],
+        [data-slot='tooltip-content']
+    )[data-state='closed'] {
+        --tw-animation-duration: 120ms;
+        --tw-ease: var(--ease-standard);
+    }
+
+    /* Esfera del panel de acceso: segundero cian que barre en 60 s. */
+    .dial-hand {
+        transform-origin: 50% 50%;
+        animation: dial-sweep 60s linear infinite;
     }
 }
