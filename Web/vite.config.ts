@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
@@ -33,6 +34,60 @@ export default defineConfig({
         }),
         wayfinder({
             formVariants: true,
+        }),
+        // PWA SÓLO del kiosco de sucursal: Laravel sirve el SW en /kiosco-sw.js con
+        // alcance /kiosco (routes/kiosco-pwa.php); el manifiesto lo agrega
+        // resources/js/kiosk/pwa.ts. Sin precarga del panel: caché en ejecución.
+        VitePWA({
+            injectRegister: false,
+            manifest: false,
+            strategies: 'generateSW',
+            filename: 'kiosk-sw.js',
+            workbox: {
+                inlineWorkboxRuntime: true,
+                globPatterns: [],
+                navigateFallback: null,
+                cleanupOutdatedCaches: true,
+                clientsClaim: true,
+                skipWaiting: true,
+                runtimeCaching: [
+                    {
+                        // Pantalla del kiosco (pública, sin sesión): red primero,
+                        // copia local sin internet. Las páginas con sesión
+                        // (p. ej. el diagnóstico) no se guardan.
+                        urlPattern: ({ request, url }) =>
+                            request.mode === 'navigate' &&
+                            url.pathname === '/kiosco',
+                        handler: 'NetworkFirst',
+                        options: {
+                            cacheName: 'mrclock-kiosco-paginas',
+                            networkTimeoutSeconds: 4,
+                            expiration: { maxEntries: 10 },
+                        },
+                    },
+                    {
+                        // JS/CSS/fuentes con hash: inmutables.
+                        urlPattern: ({ url }) =>
+                            url.pathname.startsWith('/build/assets/'),
+                        handler: 'CacheFirst',
+                        options: {
+                            cacheName: 'mrclock-kiosco-recursos',
+                            expiration: {
+                                maxEntries: 300,
+                                maxAgeSeconds: 60 * 60 * 24 * 30,
+                            },
+                        },
+                    },
+                    {
+                        urlPattern: ({ url }) =>
+                            url.pathname === '/kiosco.webmanifest' ||
+                            url.pathname.startsWith('/brand/') ||
+                            url.pathname === '/apple-touch-icon.png',
+                        handler: 'StaleWhileRevalidate',
+                        options: { cacheName: 'mrclock-kiosco-marca' },
+                    },
+                ],
+            },
         }),
     ]),
     server: {

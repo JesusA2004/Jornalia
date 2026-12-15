@@ -257,6 +257,7 @@ export type AuthMethod =
     | 'web_session'        // marcaje web (si la política lo permite)
     | 'kiosk_pin'          // kiosco de sucursal: número de empleado + NIP (y rostro si la política lo exige)
     | 'manager_roll_call'  // kiosco: el gerente registró al colaborador presente (lista del gerente)
+    | 'kiosk_fingerprint'  // kiosco: huella identificada 1:N en el kiosco de la sucursal (lector USB, firma HMAC del kiosco)
     | 'system';            // sólo histórico: marcajes generados por la extinta salida automática (ya no se crean)
 
 export interface Geofence {
@@ -1268,4 +1269,91 @@ export interface KioskRollCallPunchRequest {
 export interface DocumentDeclineResult {
     document_id: number;
     attendance_channel: 'kiosk';
+}
+
+// ---------------------------------------------------------------------------
+// Huella en el kiosco de sucursal (lector U.are.U por WebUSB). Token del kiosco.
+// Las plantillas son de minucias (`mrclock-minutiae-v1`, base64); nunca imágenes.
+// ---------------------------------------------------------------------------
+
+/** POST /api/v1/kiosk/fingerprints/key → 201 (una sola vez por activación; 409 `fingerprint_key_already_issued`). */
+export interface KioskFingerprintKey {
+    /** 32 bytes en base64. Importar como CryptoKey NO exportable (HKDF → AES-GCM y HMAC) y descartar. */
+    secret: string;
+    key_id: number;
+    kiosk_id: string;
+    issued_at: string;
+}
+
+/** GET /api/v1/kiosk/fingerprints → sólo las plantillas activas de la sucursal del kiosco (foto completa). */
+export interface KioskFingerprintRoster {
+    revision: string;
+    generated_at: string;
+    enrollments: {
+        id: string;
+        employee_number: string;
+        employee_name: string;
+        /** ISO/IEC 19794-2: 1 pulgar der. … 10 meñique izq. */
+        finger: number;
+        format: 'mrclock-minutiae-v1';
+        templates: string[];
+    }[];
+}
+
+/** POST /api/v1/kiosk/fingerprints/consent {employee_number, pin}. */
+export interface KioskFingerprintConsent {
+    employee_name: string;
+    fingers: number[];
+    max_fingers: number;
+    captures_per_finger: number;
+    document: { title: string; version: string | null; text: string; sha256: string };
+}
+
+/** POST /api/v1/kiosk/fingerprints/enrollments → 201. Permiso de quien autoriza: `fingerprints.enroll`. */
+export interface KioskFingerprintEnrollRequest {
+    employee_number: string;
+    pin: string;
+    consent_accepted: true;
+    consent_sha256: string;
+    authorizer_number: string;
+    authorizer_pin: string;
+    finger: number;
+    templates: [string, string, string];
+    quality?: { reader?: string };
+}
+
+export interface KioskFingerprintEnrollmentReceipt {
+    id: string;
+    finger: number;
+    finger_label: string;
+    status: 'active';
+    consent_at: string;
+}
+
+/**
+ * Elemento de POST /api/v1/kiosk/fingerprints/punches {punches: [...]} → KioskSyncResponse.
+ * signature = HMAC-SHA256 hex con HKDF(secreto, info `mrclock-kiosk-hmac`) sobre
+ * `client_uuid|type|device_time|enrollment_id|kiosk_id|score`.
+ */
+export interface KioskFingerprintPunchRequest {
+    client_uuid: string;
+    enrollment_id: string;
+    type: PunchType;
+    device_time: string;
+    timezone?: string | null;
+    captured_offline: boolean;
+    score: number;
+    signature: string;
+    synced_at?: string | null;
+}
+
+/** POST /api/v1/kiosk/fingerprints/status → 204. Estado del lector para Dispositivos. */
+export interface KioskFingerprintStatusReport {
+    status: 'no_reader' | 'unsupported' | 'ready' | 'error' | 'needs_permission';
+    product?: string | null;
+    firmware?: string | null;
+    pending?: number;
+    templates?: number;
+    revision?: string | null;
+    app_version?: string | null;
 }

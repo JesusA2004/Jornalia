@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_seen_at
  * @property Carbon|null $revoked_at
  * @property string|null $revoke_reason
+ * @property array<string, mixed>|null $fingerprint_reader Último estado del lector de huella (KioskFingerprintService::report)
  */
 class Kiosk extends Model
 {
@@ -57,6 +58,7 @@ class Kiosk extends Model
             'activated_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'fingerprint_reader' => 'array',
         ];
     }
 

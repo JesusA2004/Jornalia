@@ -307,13 +307,15 @@ final class PunchRecorder
     {
         $allowed = (array) $policy->allowed_auth_methods;
 
-        if (in_array($input->authMethod, [AuthMethod::KioskPin, AuthMethod::ManagerRollCall], true)) {
+        if (in_array($input->authMethod, [AuthMethod::KioskPin, AuthMethod::ManagerRollCall, AuthMethod::KioskFingerprint], true)) {
             // Kiosco de sucursal: KioskService ya autenticó el kiosco (token) y al colaborador
             // (número de empleado + NIP). Aquí sólo se aplica la verificación facial si la política la exige.
+            // Lista del gerente: el gerente da fe de la presencia (KioskRollCallService).
+            // Huella: KioskFingerprintService verificó la firma HMAC del kiosco y la coincidencia
+            // biométrica (presencia), por lo que no se pide además verificación facial.
             if ($input->source !== PunchSource::Kiosk || $input->kioskId === null) {
                 throw AttendanceException::policyViolation('Método de autenticación no permitido fuera de un kiosco.');
             }
-            // Lista del gerente: el gerente da fe de la presencia (KioskRollCallService).
             if ($input->authMethod === AuthMethod::KioskPin) {
                 $this->assertFaceVerification($employee, $input, $policy);
             }

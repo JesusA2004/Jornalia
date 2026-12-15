@@ -77,6 +77,16 @@ export type KioskRow = {
     activation_expires_at: string | null;
     revoked_at: string | null;
     revoke_reason: string | null;
+    /** Último estado del lector de huella reportado por el kiosco. */
+    fingerprint_reader: {
+        status: string;
+        product: string | null;
+        firmware: string | null;
+        pending: number;
+        templates: number;
+        app_version: string | null;
+        reported_at: string;
+    } | null;
 };
 
 export type KioskActivationFlash = {

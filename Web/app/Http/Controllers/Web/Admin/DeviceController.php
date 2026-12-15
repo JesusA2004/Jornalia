@@ -202,6 +202,8 @@ class DeviceController extends AdminController
             'activation_expires_at' => $k->activation_expires_at?->toIso8601String(),
             'revoked_at' => $k->revoked_at?->toIso8601String(),
             'revoke_reason' => $k->revoke_reason,
+            // Lector de huella (lo reporta el kiosco: estado, firmware, pendientes, plantillas).
+            'fingerprint_reader' => $k->fingerprint_reader,
         ]);
 
         return array_values($kiosks->all());

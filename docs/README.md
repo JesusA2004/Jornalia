@@ -46,6 +46,8 @@
 | [seguridad/INTEGRIDAD_REGISTRO.md](seguridad/INTEGRIDAD_REGISTRO.md) | Modelo de amenazas, cadena HMAC, anclas y claves |
 | [seguridad/PRIVACIDAD_DATOS.md](seguridad/PRIVACIDAD_DATOS.md) | LFPDPPP: inventario de datos, aviso de privacidad, retención, Google Play |
 | [seguridad/BIOMETRIA.md](seguridad/BIOMETRIA.md) | Verificación facial open source: modelos, umbrales, flujo, privacidad |
+| [seguridad/HUELLA_KIOSCO.md](seguridad/HUELLA_KIOSCO.md) | Huella en el kiosco (U.are.U por WebUSB): flujo, privacidad, umbrales y licencias |
+| [despliegue/KIOSCO_HUELLA_SUCURSAL.md](despliegue/KIOSCO_HUELLA_SUCURSAL.md) | Instalación en sucursal (Zadig, PWA) y checklist de la prueba física |
 
 ## Integraciones, notificaciones y reportes
 

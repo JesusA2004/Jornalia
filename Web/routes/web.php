@@ -23,3 +23,4 @@ Route::middleware(['auth', 'verified', 'organization', 'two-factor.admin'])->gro
 });
 
 require __DIR__.'/settings.php';
+require __DIR__.'/kiosco-pwa.php';

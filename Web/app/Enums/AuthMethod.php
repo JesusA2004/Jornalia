@@ -11,6 +11,8 @@ enum AuthMethod: string
     case KioskPin = 'kiosk_pin';
     /** Kiosco: el gerente registra al colaborador presente (lista del gerente, `kiosk.roll_call`). */
     case ManagerRollCall = 'manager_roll_call';
+    /** Kiosco: huella identificada 1:N en el kiosco de la sucursal (lector USB, firma HMAC del kiosco). */
+    case KioskFingerprint = 'kiosk_fingerprint';
     case System = 'system';
 
     public function label(): string
@@ -22,6 +24,7 @@ enum AuthMethod: string
             self::WebSession => 'Sesión web',
             self::KioskPin => 'Kiosco (número de empleado y NIP)',
             self::ManagerRollCall => 'Kiosco (lista del gerente)',
+            self::KioskFingerprint => 'Kiosco (huella digital)',
             self::System => 'Generado por sistema (histórico)',
         };
     }

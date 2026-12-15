@@ -20,6 +20,20 @@ Origen: reporte «Mr. Clock: correcciones para la puesta en marcha» (Gerencia d
 
 Pendientes: revisión visual contra capturas; calendario web muestra el permiso por hora como día completo; alerta de listas semanales sin firmar en Cumplimiento (hoy sólo en el reporte); firma electrónica de la lista desde la app (fase siguiente).
 
+## Huella en el kiosco de sucursal (15-dic-2026)
+
+Lector DigitalPersona U.are.U 4500 por WebUSB en el kiosco web instalado como PWA, sin TimeWork ni SDK. Diseño y licencias: [seguridad/HUELLA_KIOSCO.md](seguridad/HUELLA_KIOSCO.md); instalación y checklist: [despliegue/KIOSCO_HUELLA_SUCURSAL.md](despliegue/KIOSCO_HUELLA_SUCURSAL.md).
+
+| Parte | Estado | Pruebas (resultado real) |
+|---|---|---|
+| Backend: registro con consentimiento y autorización (`fingerprints.enroll`), plantillas cifradas y ocultas, descarga sólo de la sucursal, clave del kiosco, marcaje firmado e idempotente, revocación, ARCO, estado del lector | Probado | `KioskFingerprintTest` 13/13 (MariaDB `jornalia_test_huella`) |
+| Extracción y comparación de minucias (TS), plantilla, identificación 1:N, secuencia de 4 marcajes, HKDF/HMAC igual al servidor, AES-GCM | Probado con imágenes **sintéticas** | `vp test resources/js/kiosk`: 15/15 |
+| PWA (manifiesto y service worker sólo en `/kiosco`), cola Dexie y sincronización | Compila (`npm run build`); sin prueba en navegador | — |
+| **Captura real con el lector (protocolo uru4000 por WebUSB, descifrado)** | **Pendiente de prueba física** (no hay lector en desarrollo) | Diagnóstico en `/kiosco/diagnostico-huella` |
+| Umbrales (FMR ≈ 1/10 000) | **Pendiente de calibrar** en sucursal | Checklist de la guía |
+| NBIS (mindtct/bozorth3) a WebAssembly | Script listo, **no compilado** (sin Emscripten) | — |
+| Integración en la pantalla del kiosco (`pages/kiosco/Index.vue`) | **Pendiente** (zona del kiosco web): listos `useFingerprintKiosk` (registra la PWA), `FingerprintPunch.vue` y `FingerprintEnroll.vue` en `resources/js/kiosk/fingerprint/components/`; falta agregar el botón «Con huella», «Registrar huella» y el contador de pendientes | Tipos y lint ok |
+
 ## Verificación final (fase 2)
 
 <!-- RESULTADOS -->

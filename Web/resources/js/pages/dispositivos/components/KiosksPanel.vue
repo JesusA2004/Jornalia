@@ -32,6 +32,14 @@ import { Textarea } from '@/components/ui/textarea';
 import type { SelectOption } from '@/types';
 import type { KioskActivationFlash, KioskRow, KioskStatus } from '../types';
 
+const READER_STATUS: Record<string, string> = {
+    ready: 'lector listo',
+    no_reader: 'sin lector',
+    needs_permission: 'falta autorizar el lector',
+    unsupported: 'navegador sin WebUSB',
+    error: 'error del lector',
+};
+
 /**
  * Kioscos de sucursal (tableta compartida) para quien no tiene celular.
  * El código de activación es de un solo uso y se muestra una sola vez.
@@ -166,6 +174,21 @@ function submitRevoke(): void {
                         <span v-if="kiosk.app_version">
                             · app {{ kiosk.app_version }}</span
                         >
+                    </p>
+                    <p
+                        v-if="kiosk.fingerprint_reader"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Huella:
+                        {{
+                            READER_STATUS[kiosk.fingerprint_reader.status] ??
+                            kiosk.fingerprint_reader.status
+                        }}
+                        <span v-if="kiosk.fingerprint_reader.firmware">
+                            · fw {{ kiosk.fingerprint_reader.firmware }}</span
+                        >
+                        · {{ kiosk.fingerprint_reader.templates }} huellas ·
+                        {{ kiosk.fingerprint_reader.pending }} pendientes
                     </p>
                     <p class="text-xs text-muted-foreground">
                         Última actividad:

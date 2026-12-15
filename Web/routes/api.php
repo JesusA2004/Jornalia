@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\FaceVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IncidenceController;
 use App\Http\Controllers\Api\V1\KioskController;
+use App\Http\Controllers\Api\V1\KioskFingerprintController;
 use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -52,6 +53,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('identify', [KioskController::class, 'identify'])->name('identify');
         Route::post('roll-call/roster', [KioskController::class, 'rollCallRoster'])->name('roll-call.roster');
         Route::post('roll-call/punches', [KioskController::class, 'rollCallPunch'])->name('roll-call.punches.store');
+    });
+
+    // Huella en el kiosco de sucursal (lector USB por WebUSB). Token del kiosco.
+    Route::middleware([AuthenticateKiosk::class, 'throttle:120,1'])->prefix('kiosk/fingerprints')->name('kiosk.fingerprints.')->group(function () {
+        Route::post('key', [KioskFingerprintController::class, 'key'])->middleware('throttle:5,1')->name('key');
+        Route::get('/', [KioskFingerprintController::class, 'roster'])->name('roster');
+        Route::post('status', [KioskFingerprintController::class, 'status'])->name('status');
+        Route::post('consent', [KioskFingerprintController::class, 'consent'])->name('consent');
+        Route::post('enrollments', [KioskFingerprintController::class, 'enroll'])->name('enrollments.store');
+        Route::post('punches', [KioskFingerprintController::class, 'punches'])->name('punches.store');
+        Route::get('next/{enrollment}', [KioskFingerprintController::class, 'next'])->whereUuid('enrollment')->name('next');
     });
 
     Route::middleware(['auth:sanctum', 'organization', 'throttle:api'])->group(function () {
