@@ -33,21 +33,25 @@ final class RegistrationStatus
     public function __construct(private readonly RegistrationDocuments $documents) {}
 
     /**
-     * @return array{app: bool, agreement: bool, complete: bool}
+     * «Sólo kiosco» (no aceptó usar su teléfono) cuenta como alta completa: marca en
+     * el kiosco de su sucursal sin app ni convenio.
+     *
+     * @return array{app: bool, agreement: bool, complete: bool, kiosk_only: bool}
      */
     public function for(Employee $employee): array
     {
         $app = $employee->devices()->where('status', DeviceStatus::Approved->value)->exists();
         $agreement = $employee->hasSignedRegistrationAgreement();
+        $kiosk = $employee->usesKioskOnly();
 
-        return ['app' => $app, 'agreement' => $agreement, 'complete' => $app && $agreement];
+        return ['app' => $app, 'agreement' => $agreement, 'complete' => $kiosk || ($app && $agreement), 'kiosk_only' => $kiosk];
     }
 
     /**
      * Estado por lote (una consulta por requisito).
      *
      * @param  list<int>  $employeeIds
-     * @return array<int, array{app: bool, agreement: bool, complete: bool}>
+     * @return array<int, array{app: bool, agreement: bool, complete: bool, kiosk_only: bool}>
      */
     public function forMany(array $employeeIds): array
     {
@@ -57,12 +61,14 @@ final class RegistrationStatus
 
         $withApp = Employee::query()->whereIn('employees.id', $employeeIds)->whereExists(fn ($q) => $this->appSubquery($q))->pluck('employees.id')->flip();
         $withAgreement = Employee::query()->whereIn('employees.id', $employeeIds)->where(fn (Builder $q) => $this->whereAgreement($q))->pluck('employees.id')->flip();
+        $kioskOnly = Employee::query()->whereIn('employees.id', $employeeIds)->where('attendance_channel', Employee::CHANNEL_KIOSK)->pluck('employees.id')->flip();
 
         $out = [];
         foreach ($employeeIds as $id) {
             $app = $withApp->has($id);
             $agreement = $withAgreement->has($id);
-            $out[$id] = ['app' => $app, 'agreement' => $agreement, 'complete' => $app && $agreement];
+            $kiosk = $kioskOnly->has($id);
+            $out[$id] = ['app' => $app, 'agreement' => $agreement, 'complete' => $kiosk || ($app && $agreement), 'kiosk_only' => $kiosk];
         }
 
         return $out;
@@ -77,7 +83,9 @@ final class RegistrationStatus
     public function applyFilter(Builder $query, string $filter): Builder
     {
         return match ($filter) {
-            'complete' => $query->whereExists(fn ($q) => $this->appSubquery($q))->where(fn (Builder $q) => $this->whereAgreement($q)),
+            'complete' => $query->where(fn (Builder $w) => $w
+                ->where('employees.attendance_channel', Employee::CHANNEL_KIOSK)
+                ->orWhere(fn (Builder $c) => $c->whereExists(fn ($q) => $this->appSubquery($q))->where(fn (Builder $q) => $this->whereAgreement($q)))),
             'incomplete' => $this->whereIncomplete($query),
             'no_app' => $query->whereNotExists(fn ($q) => $this->appSubquery($q)),
             'no_agreement' => $query->whereNot(fn (Builder $q) => $this->whereAgreement($q)),
@@ -94,8 +102,10 @@ final class RegistrationStatus
     public function whereIncomplete(Builder $query): Builder
     {
         return $query->where(fn (Builder $w) => $w
-            ->whereNotExists(fn ($q) => $this->appSubquery($q))
-            ->orWhereNot(fn (Builder $q) => $this->whereAgreement($q)));
+            ->whereNull('employees.attendance_channel')->orWhere('employees.attendance_channel', '!=', Employee::CHANNEL_KIOSK))
+            ->where(fn (Builder $w) => $w
+                ->whereNotExists(fn ($q) => $this->appSubquery($q))
+                ->orWhereNot(fn (Builder $q) => $this->whereAgreement($q)));
     }
 
     private function appSubquery(QueryBuilder $q): void

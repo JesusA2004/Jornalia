@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Admin;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Security\KioskRollCallService;
 use App\Domain\Signatures\RegistrationDocuments;
 use App\Models\Employee;
 use App\Models\PolicyDocument;
@@ -30,6 +31,8 @@ class PolicyDocumentController extends AdminController
         RegistrationDocuments::AGREEMENT => 'Convenio de registro electrónico',
         // Consentimiento para registrar el rostro desde la app (config biometrics.enrollment.consent_document_code).
         'BIOMETRIA' => 'Consentimiento biométrico (rostro)',
+        // Aviso que acepta el gerente antes de registrar a alguien por lista en el kiosco.
+        KioskRollCallService::NOTICE_CODE => 'Aviso de responsabilidad (lista del gerente)',
     ];
 
     /** Documentos que no pueden publicarse sin su PDF oficial. */

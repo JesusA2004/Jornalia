@@ -1,17 +1,34 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { FileSignature, Paperclip, Smartphone, Upload } from '@lucide/vue';
+import {
+    FileDown,
+    FileSignature,
+    Monitor,
+    Paperclip,
+    Smartphone,
+    Upload,
+} from '@lucide/vue';
 import { ref } from 'vue';
 import SectionCard from '@/components/app/SectionCard.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
 import { formatDate } from '@/lib/format';
 import type { EmployeeRegistration } from '../types';
 
 /**
  * Alta de registro electrónico: app vinculada + convenio de registro firmado
- * (en la app o en papel adjunto al expediente).
+ * (en la app o en papel adjunto al expediente). Quien no acepta usar su
+ * teléfono queda «Usa kiosco». Constancia PDF del convenio para imprimir.
  */
 const props = defineProps<{
     employeeId: number;
@@ -44,12 +61,53 @@ function upload(event: Event): void {
         },
     });
 }
+
+const channelOpen = ref(false);
+const channelForm = useForm<{ channel: 'kiosk' | 'app'; reason: string }>({
+    channel: 'kiosk',
+    reason: '',
+});
+
+function openChannel(): void {
+    channelForm.channel = props.registration.kiosk_only ? 'app' : 'kiosk';
+    channelForm.reason = '';
+    channelForm.clearErrors();
+    channelOpen.value = true;
+}
+
+function saveChannel(): void {
+    channelForm.post(`/colaboradores/${props.employeeId}/canal`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            channelOpen.value = false;
+        },
+    });
+}
 </script>
 
 <template>
     <SectionCard title="Registro electrónico" :icon="FileSignature" divided>
-        <template v-if="canUpload" #actions>
+        <template #actions>
+            <Button variant="ghost" size="sm" as-child>
+                <a
+                    :href="`/colaboradores/${employeeId}/convenio/constancia`"
+                    download
+                >
+                    <FileDown aria-hidden="true" />
+                    PDF
+                </a>
+            </Button>
             <Button
+                v-if="canUpload"
+                variant="ghost"
+                size="sm"
+                @click="openChannel"
+            >
+                <Monitor aria-hidden="true" />
+                {{ registration.kiosk_only ? 'Usar app' : 'Usa kiosco' }}
+            </Button>
+            <Button
+                v-if="canUpload"
                 variant="ghost"
                 size="sm"
                 :disabled="form.processing"
@@ -60,6 +118,7 @@ function upload(event: Event): void {
                 Adjuntar convenio
             </Button>
             <input
+                v-if="canUpload"
                 ref="input"
                 type="file"
                 class="sr-only"
@@ -104,6 +163,23 @@ function upload(event: Event): void {
             </div>
         </div>
 
+        <div
+            v-if="registration.kiosk_only"
+            class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/5 px-4 py-3"
+        >
+            <span class="flex items-center gap-2 text-sm font-medium">
+                <Monitor class="icon-sm text-primary" aria-hidden="true" />
+                Registra sólo en kiosco
+            </span>
+            <span
+                v-if="registration.channel_reason"
+                class="truncate text-xs text-muted-foreground"
+                :title="registration.channel_reason"
+            >
+                {{ registration.channel_reason }}
+            </span>
+        </div>
+
         <p v-if="form.errors.file" class="mt-2 text-sm text-destructive">
             {{ form.errors.file }}
         </p>
@@ -134,4 +210,46 @@ function upload(event: Event): void {
             </li>
         </ul>
     </SectionCard>
+
+    <Dialog v-model:open="channelOpen">
+        <DialogContent class="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>
+                    {{
+                        channelForm.channel === 'kiosk'
+                            ? 'Registrar sólo en kiosco'
+                            : 'Permitir registro desde la app'
+                    }}
+                </DialogTitle>
+                <DialogDescription>
+                    {{
+                        channelForm.channel === 'kiosk'
+                            ? 'No podrá marcar desde su teléfono.'
+                            : 'Debe firmar el convenio en la app.'
+                    }}
+                </DialogDescription>
+            </DialogHeader>
+            <Textarea
+                v-model="channelForm.reason"
+                placeholder="Motivo"
+                aria-label="Motivo"
+                rows="3"
+            />
+            <p
+                v-if="channelForm.errors.reason"
+                class="text-sm text-destructive"
+            >
+                {{ channelForm.errors.reason }}
+            </p>
+            <DialogFooter>
+                <Button variant="ghost" @click="channelOpen = false">
+                    Cancelar
+                </Button>
+                <Button :disabled="channelForm.processing" @click="saveChannel">
+                    <Spinner v-if="channelForm.processing" class="size-4" />
+                    Guardar
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </template>

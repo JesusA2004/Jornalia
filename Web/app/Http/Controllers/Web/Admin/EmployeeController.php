@@ -348,7 +348,12 @@ class EmployeeController extends AdminController
                 'uploaded_at' => $a->created_at?->toIso8601String(), 'uploaded_by' => $a->uploadedBy?->name,
             ])->values();
 
-        return $status + ['papers' => $papers, 'display_status' => self::displayStatus($employee, $status)];
+        return $status + [
+            'papers' => $papers,
+            'display_status' => self::displayStatus($employee, $status),
+            'channel_changed_at' => $employee->attendance_channel_changed_at?->toIso8601String(),
+            'channel_reason' => $employee->attendance_channel_reason,
+        ];
     }
 
     /**

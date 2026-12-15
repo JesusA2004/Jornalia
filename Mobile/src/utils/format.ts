@@ -212,6 +212,8 @@ export const AUTH_METHOD_LABEL: Record<AuthMethod, string> = {
   device_credential: 'Bloqueo del dispositivo',
   face_verification: 'Verificación facial',
   web_session: 'Sesión web',
+  kiosk_pin: 'Kiosco (número y NIP)',
+  manager_roll_call: 'Kiosco (lista del gerente)',
   system: 'Generado por sistema (histórico)',
 };
 

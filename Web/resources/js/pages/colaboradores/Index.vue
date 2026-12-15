@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import {
     Check,
+    FileDown,
     FileSignature,
     History,
     Plus,
@@ -146,6 +147,14 @@ const help: HelpStep[] = [
         icon: FileSignature,
     },
 ];
+/** Constancias del convenio (PDF, una por página) de la sucursal filtrada. */
+const agreementsUrl = computed(() => {
+    const branch = filters.branch_id
+        ? `?branch_id=${encodeURIComponent(String(filters.branch_id))}`
+        : '';
+
+    return `/colaboradores/convenios/constancias${branch}`;
+});
 </script>
 
 <template>
@@ -166,6 +175,12 @@ const help: HelpStep[] = [
             >
                 <Users aria-hidden="true" />
                 Edición en grupo
+            </Button>
+            <Button variant="outline" as-child>
+                <a :href="agreementsUrl" download>
+                    <FileDown aria-hidden="true" />
+                    Convenios PDF
+                </a>
             </Button>
             <Button v-if="can.import" variant="outline" as-child>
                 <Link :href="EmployeeImportController.create.url()">

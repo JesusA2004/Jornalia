@@ -3,6 +3,7 @@
 namespace App\Domain\Security;
 
 use App\Domain\Attendance\AttendanceException;
+use App\Domain\Attendance\EffectiveTimeline;
 use App\Domain\Attendance\PolicyResolver;
 use App\Domain\Attendance\PunchInput;
 use App\Domain\Attendance\PunchRecorder;
@@ -55,6 +56,7 @@ final class KioskService
         private readonly SignaturePinService $pins,
         private readonly PunchRecorder $recorder,
         private readonly PolicyResolver $policies,
+        private readonly EffectiveTimeline $timeline,
     ) {}
 
     /**
@@ -284,6 +286,24 @@ final class KioskService
     }
 
     /**
+     * Siguiente marcaje esperado y tipos permitidos ahora (misma regla de secuencia que
+     * PunchRecorder; el límite diario lo aplica PunchRecorder al registrar).
+     *
+     * @return array{expected: PunchType, allowed: list<PunchType>, face_required: bool}
+     */
+    public function nextPunch(Employee $employee): array
+    {
+        $expected = $this->timeline->nextExpected($employee->id, CarbonImmutable::now('UTC'));
+        $allowed = array_values(array_filter(PunchType::cases(), fn (PunchType $t) => $this->timeline->isAllowed($t, $expected)));
+
+        return [
+            'expected' => $expected,
+            'allowed' => $allowed,
+            'face_required' => (bool) $this->policies->for($employee)->face_verification_required,
+        ];
+    }
+
+    /**
      * Registra la última conexión del kiosco sin disparar eventos ni auditoría.
      */
     public function touch(Kiosk $kiosk): void
@@ -303,7 +323,7 @@ final class KioskService
     /**
      * Zona horaria de la sucursal del kiosco (centro de trabajo) o, en su defecto, de la organización.
      */
-    private function timezone(Kiosk $kiosk): string
+    public function timezone(Kiosk $kiosk): string
     {
         $branch = Branch::query()->withoutGlobalScopes()->with('workCenter')->find($kiosk->branch_id);
 

@@ -9,6 +9,8 @@ enum AuthMethod: string
     case FaceVerification = 'face_verification';
     case WebSession = 'web_session';
     case KioskPin = 'kiosk_pin';
+    /** Kiosco: el gerente registra al colaborador presente (lista del gerente, `kiosk.roll_call`). */
+    case ManagerRollCall = 'manager_roll_call';
     case System = 'system';
 
     public function label(): string
@@ -19,6 +21,7 @@ enum AuthMethod: string
             self::FaceVerification => 'Verificación facial',
             self::WebSession => 'Sesión web',
             self::KioskPin => 'Kiosco (número de empleado y NIP)',
+            self::ManagerRollCall => 'Kiosco (lista del gerente)',
             self::System => 'Generado por sistema (histórico)',
         };
     }

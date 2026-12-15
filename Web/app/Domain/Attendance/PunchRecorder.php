@@ -104,7 +104,7 @@ final class PunchRecorder
         // Convenio de registro y aviso de privacidad vigentes (PunchDocumentsGate). En
         // línea se rechaza; sin conexión, el marcaje capturado antes de llegar al servidor
         // es evidencia de la jornada trabajada: se registra y se alerta a RH.
-        $documents = $this->documents->check($employee);
+        $documents = $this->documents->check($employee, $input);
         $blocking = $documents['pending'];
         if ($input->kioskId !== null) {
             // El kiosco de sucursal no tiene dónde mostrar ni aceptar el aviso de privacidad
@@ -307,13 +307,16 @@ final class PunchRecorder
     {
         $allowed = (array) $policy->allowed_auth_methods;
 
-        if ($input->authMethod === AuthMethod::KioskPin) {
+        if (in_array($input->authMethod, [AuthMethod::KioskPin, AuthMethod::ManagerRollCall], true)) {
             // Kiosco de sucursal: KioskService ya autenticó el kiosco (token) y al colaborador
             // (número de empleado + NIP). Aquí sólo se aplica la verificación facial si la política la exige.
             if ($input->source !== PunchSource::Kiosk || $input->kioskId === null) {
                 throw AttendanceException::policyViolation('Método de autenticación no permitido fuera de un kiosco.');
             }
-            $this->assertFaceVerification($employee, $input, $policy);
+            // Lista del gerente: el gerente da fe de la presencia (KioskRollCallService).
+            if ($input->authMethod === AuthMethod::KioskPin) {
+                $this->assertFaceVerification($employee, $input, $policy);
+            }
 
             return true;
         }

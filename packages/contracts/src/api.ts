@@ -79,6 +79,19 @@ export type ApiErrorCode =
      */
     | 'face_verification_required'
     /**
+     * El colaborador no aceptó usar su teléfono (convenio de registro): registra sólo en
+     * el kiosco de su sucursal. HTTP 403 en línea desde la app o la web; sin conexión se
+     * registra y RH recibe la alerta `punch_outside_kiosk`. `legacy_code: 'policy_violation'`.
+     */
+    | 'kiosk_only'
+    // Lista del gerente en el kiosco (`POST /kiosk/roll-call/*`).
+    | 'roll_call_forbidden'
+    | 'roll_call_notice_required'
+    | 'roll_call_notice_outdated'
+    | 'roll_call_self'
+    | 'roll_call_superior'
+    | 'roll_call_employee_invalid'
+    /**
      * Marcaje EN LÍNEA (`POST /attendance/punches`, `POST /kiosk/punches` y marcaje web)
      * con el convenio de registro electrónico (`CONVENIO_REGISTRO`) o el aviso de
      * privacidad (`AVISO_PRIVACIDAD`) vigentes sin firmar. HTTP 409. El cuerpo trae
@@ -242,6 +255,8 @@ export type AuthMethod =
     | 'device_credential'  // PIN/patrón del SO desbloquea el secreto del dispositivo
     | 'face_verification'  // verificación facial 1:1 con prueba de vida (motor open source en servidor)
     | 'web_session'        // marcaje web (si la política lo permite)
+    | 'kiosk_pin'          // kiosco de sucursal: número de empleado + NIP (y rostro si la política lo exige)
+    | 'manager_roll_call'  // kiosco: el gerente registró al colaborador presente (lista del gerente)
     | 'system';            // sólo histórico: marcajes generados por la extinta salida automática (ya no se crean)
 
 export interface Geofence {
@@ -1197,4 +1212,60 @@ export interface KioskSyncResponse {
 export interface KioskIdentifyRequest {
     employee_number: string;
     pin: string;
+}
+
+/** POST /api/v1/kiosk/identify (KioskIdentifyRequest) → KioskIdentity. */
+export interface KioskIdentity {
+    employee_name: string;
+    next_type: PunchType;
+    next_label: string;
+    /** Tipos que la secuencia permite ahora. */
+    allowed: PunchType[];
+    /** La política exige verificación facial (usar /kiosk/face/* antes de marcar). */
+    face_required: boolean;
+}
+
+/** Aviso de responsabilidad que el gerente acepta antes de CADA registro por lista. */
+export interface KioskRollCallNotice {
+    text: string;
+    sha256: string;
+    /** Versión publicada por RH (`AVISO_LISTA_KIOSCO`) o null si es el texto base. */
+    version: string | null;
+}
+
+/** POST /api/v1/kiosk/roll-call/roster (KioskIdentifyRequest del gerente) → KioskRollCallRoster. Permiso `kiosk.roll_call`. */
+export interface KioskRollCallRoster {
+    manager_name: string;
+    notice: KioskRollCallNotice;
+    employees: {
+        id: number;
+        employee_number: string;
+        name: string;
+        next_type: PunchType;
+        next_label: string;
+        allowed: PunchType[];
+    }[];
+}
+
+/** POST /api/v1/kiosk/roll-call/punches → KioskPunchReceipt & { recorded_by_manager: true } (201; 200 si duplicado). */
+export interface KioskRollCallPunchRequest {
+    /** Credenciales del gerente. */
+    employee_number: string;
+    pin: string;
+    employee_id: number;
+    type: PunchType;
+    client_uuid: Uuid;
+    device_time: IsoDateTime;
+    timezone?: string | null;
+    notice_accepted: true;
+    notice_sha256: string;
+}
+
+/**
+ * POST /api/v1/documents/{id}/decline {reason?} → DocumentDeclineResult.
+ * El colaborador no acepta el convenio de registro: registra sólo en kiosco.
+ */
+export interface DocumentDeclineResult {
+    document_id: number;
+    attendance_channel: 'kiosk';
 }

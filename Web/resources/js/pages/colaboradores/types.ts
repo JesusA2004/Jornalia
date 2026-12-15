@@ -24,6 +24,8 @@ export type RegistrationState = {
     app: boolean;
     agreement: boolean;
     complete: boolean;
+    /** No aceptó usar su teléfono: registra sólo en kiosco. */
+    kiosk_only?: boolean;
 };
 
 export type EmployeeListRow = EmployeeBase & {
@@ -242,6 +244,8 @@ export type HistoryEntry = {
 
 export type EmployeeRegistration = RegistrationState & {
     display_status: EmployeeStatus | 'onboarding';
+    channel_changed_at?: string | null;
+    channel_reason?: string | null;
     papers: {
         id: number;
         name: string;

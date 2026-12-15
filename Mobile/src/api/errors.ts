@@ -36,6 +36,13 @@ const KNOWN_CODES: readonly ApiErrorCode[] = [
   'pin_not_set',
   'face_verification_required',
   'documents_pending',
+  'kiosk_only',
+  'roll_call_forbidden',
+  'roll_call_notice_required',
+  'roll_call_notice_outdated',
+  'roll_call_self',
+  'roll_call_superior',
+  'roll_call_employee_invalid',
 ];
 
 /** Error devuelto por el servidor con forma `ApiError`. */
@@ -156,6 +163,13 @@ export function defaultMessage(code: ApiErrorCode): string {
     pin_not_set: 'Primero crea tu NIP de firma.',
     face_verification_required: 'Falta verificar tu rostro.',
     documents_pending: 'Firma tu convenio y acepta el aviso de privacidad para marcar.',
+    kiosk_only: 'Registras tu asistencia en el kiosco de tu sucursal.',
+    roll_call_forbidden: 'No tienes permiso para tomar lista en el kiosco.',
+    roll_call_notice_required: 'Debes aceptar el aviso de responsabilidad.',
+    roll_call_notice_outdated: 'El aviso cambió. Léelo y acéptalo de nuevo.',
+    roll_call_self: 'No puedes registrar tu propia asistencia por lista.',
+    roll_call_superior: 'No puedes registrar la asistencia de tu superior.',
+    roll_call_employee_invalid: 'Colaborador no encontrado.',
   };
   return map[code];
 }

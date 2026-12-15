@@ -16,6 +16,9 @@ class Employee extends Model
 {
     use BelongsToOrganization, SoftDeletes;
 
+    /** Canal de registro: sólo kiosco de sucursal (no aceptó registrar desde su teléfono). */
+    public const CHANNEL_KIOSK = 'kiosk';
+
     protected $table = 'employees';
 
     protected $guarded = ['id'];
@@ -35,6 +38,7 @@ class Employee extends Model
             'birth_date' => 'date',
             'status' => EmployeeStatus::class,
             'external_synced_at' => 'datetime',
+            'attendance_channel_changed_at' => 'datetime',
         ];
     }
 
@@ -152,6 +156,14 @@ class Employee extends Model
     public function hasSignedRegistrationAgreement(): bool
     {
         return app(RegistrationDocuments::class)->hasSigned($this, RegistrationDocuments::AGREEMENT);
+    }
+
+    /**
+     * ¿Sólo puede marcar en el kiosco de la sucursal? (no aceptó usar su teléfono).
+     */
+    public function usesKioskOnly(): bool
+    {
+        return $this->attendance_channel === self::CHANNEL_KIOSK;
     }
 
     /**

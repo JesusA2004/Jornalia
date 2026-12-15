@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { Ban, Copy, KeyRound, MonitorSmartphone, Plus } from '@lucide/vue';
+import {
+    Ban,
+    Copy,
+    ExternalLink,
+    KeyRound,
+    MonitorSmartphone,
+    Plus,
+} from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import KioskController from '@/actions/App/Http/Controllers/Web/Admin/KioskController';
@@ -122,6 +129,12 @@ function submitRevoke(): void {
         divided
     >
         <template v-if="canManage" #actions>
+            <Button size="sm" variant="ghost" as-child>
+                <a href="/kiosco" target="_blank" rel="noopener">
+                    <ExternalLink aria-hidden="true" />
+                    Kiosco web
+                </a>
+            </Button>
             <Button size="sm" variant="outline" @click="openCreate">
                 <Plus aria-hidden="true" />
                 Nuevo kiosco

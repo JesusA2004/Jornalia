@@ -6,6 +6,7 @@ use App\Domain\Attendance\AttendanceException;
 use App\Domain\Biometrics\ChallengeStep;
 use App\Domain\Biometrics\FaceVerificationProvider;
 use App\Domain\Biometrics\FaceVerificationService;
+use App\Domain\Security\KioskRollCallService;
 use App\Domain\Security\KioskService;
 use App\Enums\PunchType;
 use App\Http\Middleware\AuthenticateKiosk;
@@ -129,6 +130,84 @@ final class KioskController extends ApiController
         }
 
         return $this->data(['results' => $results]);
+    }
+
+    /**
+     * POST /kiosk/identify {employee_number, pin} → KioskIdentity (nombre y siguiente marcaje).
+     */
+    public function identify(Request $request): JsonResponse
+    {
+        $kiosk = AuthenticateKiosk::kiosk($request);
+        $data = $request->validate(['employee_number' => ['required', 'string', 'max:40'], 'pin' => ['required', 'string', 'max:12']]);
+        $this->throttle($kiosk, (string) $data['employee_number']);
+        $employee = $this->kiosks->identify($kiosk, (string) $data['employee_number'], (string) $data['pin']);
+        $next = $this->kiosks->nextPunch($employee);
+
+        return $this->data([
+            'employee_name' => $employee->fullName(),
+            'next_type' => $next['expected']->value,
+            'next_label' => $next['expected']->label(),
+            'allowed' => array_map(fn (PunchType $t) => $t->value, $next['allowed']),
+            'face_required' => $next['face_required'],
+        ]);
+    }
+
+    /**
+     * POST /kiosk/roll-call/roster {employee_number, pin} (del gerente) → KioskRollCallRoster.
+     */
+    public function rollCallRoster(Request $request, KioskRollCallService $rollCall): JsonResponse
+    {
+        $kiosk = AuthenticateKiosk::kiosk($request);
+        $data = $request->validate(['employee_number' => ['required', 'string', 'max:40'], 'pin' => ['required', 'string', 'max:12']]);
+        $this->throttle($kiosk, (string) $data['employee_number']);
+        $manager = $rollCall->manager($kiosk, (string) $data['employee_number'], (string) $data['pin']);
+        $notice = $rollCall->notice((int) $kiosk->organization_id);
+
+        return $this->data([
+            'manager_name' => $manager['employee']?->fullName() ?? $manager['user']->name,
+            'notice' => ['text' => $notice['text'], 'sha256' => $notice['sha256'], 'version' => $notice['version']],
+            'employees' => $rollCall->roster($kiosk, $manager['employee']),
+        ]);
+    }
+
+    /**
+     * POST /kiosk/roll-call/punches → KioskPunchReceipt (201; 200 si duplicado). Exige
+     * `notice_accepted = true` y el `notice_sha256` del aviso vigente.
+     */
+    public function rollCallPunch(Request $request, KioskRollCallService $rollCall): JsonResponse
+    {
+        $kiosk = AuthenticateKiosk::kiosk($request);
+        $data = $request->validate([
+            'employee_number' => ['required', 'string', 'max:40'],
+            'pin' => ['required', 'string', 'max:12'],
+            'employee_id' => ['required', 'integer'],
+            'type' => ['required', Rule::enum(PunchType::class)],
+            'client_uuid' => ['required', 'uuid'],
+            'device_time' => ['required', 'string', 'max:40', 'date'],
+            'timezone' => ['nullable', 'string', 'max:64', 'timezone:all'],
+            'notice_accepted' => ['required', 'accepted'],
+            'notice_sha256' => ['required', 'string', 'size:64'],
+        ], [
+            'notice_accepted.required' => 'Debes aceptar el aviso de responsabilidad.',
+            'notice_accepted.accepted' => 'Debes aceptar el aviso de responsabilidad.',
+        ]);
+        $this->throttle($kiosk, (string) $data['employee_number']);
+        $manager = $rollCall->manager($kiosk, (string) $data['employee_number'], (string) $data['pin']);
+
+        $result = $rollCall->record($kiosk, $manager['user'], $manager['employee'], [
+            'employee_id' => (int) $data['employee_id'],
+            'type' => (string) $data['type'],
+            'client_uuid' => (string) $data['client_uuid'],
+            'device_time' => (string) $data['device_time'],
+            'timezone' => $data['timezone'] ?? null,
+            'notice_accepted' => true,
+            'notice_sha256' => (string) $data['notice_sha256'],
+        ], $request->ip(), $request->userAgent());
+
+        return $this->data(
+            $this->receipt($result['punch'], $result['employee']->fullName(), $result['duplicate']) + ['recorded_by_manager' => true],
+            $result['duplicate'] ? 200 : 201,
+        );
     }
 
     /**

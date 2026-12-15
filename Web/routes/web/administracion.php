@@ -67,6 +67,9 @@ Route::prefix('colaboradores')->name('colaboradores.')->group(function () {
 
     Route::post('{employee}/convenio', [EmployeeAgreementController::class, 'store'])->whereNumber('employee')->name('agreement.store');
     Route::get('{employee}/convenio/{attachment}', [EmployeeAgreementController::class, 'download'])->whereNumber(['employee', 'attachment'])->name('agreement.download');
+    Route::get('{employee}/convenio/constancia', [EmployeeAgreementController::class, 'certificate'])->whereNumber('employee')->middleware('throttle:30,1')->name('agreement.certificate');
+    Route::get('convenios/constancias', [EmployeeAgreementController::class, 'batch'])->middleware('throttle:6,1')->name('agreement.batch');
+    Route::post('{employee}/canal', [EmployeeAgreementController::class, 'channel'])->whereNumber('employee')->name('channel.update');
 });
 
 // ── Horarios ────────────────────────────────────────────────────────────────

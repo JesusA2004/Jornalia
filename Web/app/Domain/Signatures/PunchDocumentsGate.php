@@ -2,6 +2,8 @@
 
 namespace App\Domain\Signatures;
 
+use App\Domain\Attendance\AttendanceException;
+use App\Domain\Attendance\PunchInput;
 use App\Enums\AlertSeverity;
 use App\Models\ComplianceAlert;
 use App\Models\Employee;
@@ -26,6 +28,9 @@ use Carbon\CarbonImmutable;
  *  - Documento no publicado por la organización ⇒ no se exige (no se puede pedir
  *    lo que no existe) y se abre la alerta de configuración
  *    `registration_documents_unpublished`.
+ *  - Colaborador «sólo kiosco» (no aceptó usar su teléfono, AttendanceChannel): en el
+ *    kiosco no se le exige el convenio; fuera del kiosco en línea se rechaza con
+ *    `kiosk_only`, y sin conexión se registra y se abre la alerta `punch_outside_kiosk`.
  *
  * Detalle: docs/arquitectura/RECTIFICACIONES_Y_FIRMA.md § «Documentos pendientes al marcar».
  */
@@ -34,6 +39,8 @@ final class PunchDocumentsGate
     public const RULE_PUNCH_WITHOUT_AGREEMENT = 'punch_without_agreement';
 
     public const RULE_DOCUMENTS_UNPUBLISHED = 'registration_documents_unpublished';
+
+    public const RULE_PUNCH_OUTSIDE_KIOSK = 'punch_outside_kiosk';
 
     private const LEGAL_BASIS = 'LFT art. 132 fr. XXXIV (registro electrónico acordado con el colaborador)';
 
@@ -47,15 +54,28 @@ final class PunchDocumentsGate
 
     /**
      * Documentos vigentes que el colaborador aún no firma (`pending`) y documentos
-     * que la organización no ha publicado (`unpublished`).
+     * que la organización no ha publicado (`unpublished`). Con `$input` aplica además
+     * el canal «sólo kiosco» (`outside_kiosk` = marcaje sin conexión fuera del kiosco).
      *
-     * @return array{pending: list<string>, unpublished: list<string>}
+     * @return array{pending: list<string>, unpublished: list<string>, outside_kiosk?: bool}
+     *
+     * @throws AttendanceException `kiosk_only` en línea fuera del kiosco
      */
-    public function check(Employee $employee): array
+    public function check(Employee $employee, ?PunchInput $input = null): array
     {
+        $kioskOnly = $employee->usesKioskOnly();
+        $atKiosk = $input !== null && $input->kioskId !== null;
+        if ($kioskOnly && $input !== null && ! $atKiosk && ! $input->capturedOffline) {
+            throw new AttendanceException('kiosk_only', 'Registras tu asistencia en el kiosco de tu sucursal.', 403, 'policy_violation');
+        }
+
         $pending = [];
         $unpublished = [];
         foreach (array_keys(RegistrationDocuments::PURPOSES) as $code) {
+            // Quien no aceptó usar su teléfono marca en el kiosco sin convenio.
+            if ($code === RegistrationDocuments::AGREEMENT && $kioskOnly && ($input === null || $atKiosk)) {
+                continue;
+            }
             $doc = $this->documents->current($code, $employee->organization_id);
             if ($doc === null) {
                 $unpublished[] = $code;
@@ -72,7 +92,12 @@ final class PunchDocumentsGate
             $pending[] = $code;
         }
 
-        return ['pending' => $pending, 'unpublished' => $unpublished];
+        $result = ['pending' => $pending, 'unpublished' => $unpublished];
+        if ($kioskOnly && $input !== null && ! $atKiosk) {
+            $result['outside_kiosk'] = true;
+        }
+
+        return $result;
     }
 
     /**
@@ -98,10 +123,13 @@ final class PunchDocumentsGate
      * Alertas después de registrar el marcaje: marcaje sin conexión con documentos
      * pendientes y documentos no publicados por la organización. Nunca altera el marcaje.
      *
-     * @param  array{pending: list<string>, unpublished: list<string>}  $check
+     * @param  array{pending: list<string>, unpublished: list<string>, outside_kiosk?: bool}  $check
      */
     public function afterRecorded(Punch $punch, array $check): void
     {
+        if ($check['outside_kiosk'] ?? false) {
+            $this->punchOutsideKiosk($punch);
+        }
         if ($check['pending'] !== []) {
             $this->punchWithoutAgreement($punch, $check['pending']);
         }
@@ -147,6 +175,47 @@ final class PunchDocumentsGate
                 'employee_id' => $punch->employee_id,
                 'date' => $punch->local_date->toDateString(),
                 'rule_code' => self::RULE_PUNCH_WITHOUT_AGREEMENT,
+                'status' => 'open',
+                ...$attributes,
+            ]);
+
+            return;
+        }
+
+        $alert->fill($attributes);
+        if ($alert->status === 'resolved') {
+            $alert->fill(['status' => 'open', 'resolved_at' => null, 'resolved_by' => null, 'resolution_note' => null]);
+        }
+        $alert->save();
+    }
+
+    /**
+     * Marcaje sin conexión desde la app de un colaborador «sólo kiosco»: se registra
+     * (evidencia) y RH lo revisa. Una alerta por colaborador y día.
+     */
+    private function punchOutsideKiosk(Punch $punch): void
+    {
+        $alert = ComplianceAlert::query()->withoutGlobalScopes()
+            ->where('employee_id', $punch->employee_id)
+            ->whereDate('date', $punch->local_date)
+            ->where('rule_code', self::RULE_PUNCH_OUTSIDE_KIOSK)
+            ->first();
+
+        $data = (array) ($alert->data ?? []);
+        $uuids = array_values(array_unique([...(array) ($data['punches'] ?? []), $punch->uuid]));
+        $attributes = [
+            'severity' => AlertSeverity::Warning,
+            'message' => 'Marcaje desde la app de un colaborador que registra sólo en kiosco.',
+            'legal_basis' => self::LEGAL_BASIS,
+            'data' => ['punches' => $uuids],
+        ];
+
+        if ($alert === null) {
+            ComplianceAlert::query()->create([
+                'organization_id' => $punch->organization_id,
+                'employee_id' => $punch->employee_id,
+                'date' => $punch->local_date->toDateString(),
+                'rule_code' => self::RULE_PUNCH_OUTSIDE_KIOSK,
                 'status' => 'open',
                 ...$attributes,
             ]);

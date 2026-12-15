@@ -49,6 +49,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('sync', [KioskController::class, 'sync'])->name('sync');
         Route::post('face/challenge', [KioskController::class, 'faceChallenge'])->name('face.challenge');
         Route::post('face/verify', [KioskController::class, 'faceVerify'])->name('face.verify');
+        Route::post('identify', [KioskController::class, 'identify'])->name('identify');
+        Route::post('roll-call/roster', [KioskController::class, 'rollCallRoster'])->name('roll-call.roster');
+        Route::post('roll-call/punches', [KioskController::class, 'rollCallPunch'])->name('roll-call.punches.store');
     });
 
     Route::middleware(['auth:sanctum', 'organization', 'throttle:api'])->group(function () {
@@ -64,6 +67,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('documents/pending', [SignatureController::class, 'pending'])->name('documents.pending');
         Route::get('documents/{document}/pdf', [SignatureController::class, 'pdf'])->whereNumber('document')->name('documents.pdf');
         Route::post('documents/{document}/sign', [SignatureController::class, 'sign'])->whereNumber('document')->middleware('throttle:20,1')->name('documents.sign');
+        Route::post('documents/{document}/decline', [SignatureController::class, 'decline'])->whereNumber('document')->middleware('throttle:10,1')->name('documents.decline');
 
         Route::get('attendance/today', [AttendanceController::class, 'today'])->name('attendance.today');
         Route::get('attendance/policy', [AttendanceController::class, 'policy'])->name('attendance.policy');

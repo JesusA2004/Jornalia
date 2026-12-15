@@ -45,6 +45,7 @@ final class RegistrationDocuments
         private readonly ElectronicSignatureService $signatures,
         private readonly AuditLogger $audit,
         private readonly SignaturePinService $pins,
+        private readonly AttendanceChannel $channel,
     ) {}
 
     /**
@@ -195,7 +196,33 @@ final class RegistrationDocuments
             }
         }
 
+        // Aceptar el convenio vigente quita la restricción «sólo kiosco».
+        if ($doc->code === self::AGREEMENT && $employee->usesKioskOnly()) {
+            $this->channel->set($user, $employee, null, 'Firmó el convenio de registro electrónico');
+        }
+
         return $signature;
+    }
+
+    /**
+     * El colaborador NO acepta el convenio de registro (usar su teléfono): queda
+     * «sólo kiosco» y marca en el kiosco de su sucursal. No firma nada ni borra nada.
+     *
+     * @throws ValidationException
+     */
+    public function decline(User $user, Employee $employee, PolicyDocument $doc, ?string $reason = null): Employee
+    {
+        $current = $this->current(self::AGREEMENT);
+        if ($doc->code !== self::AGREEMENT || $current === null || $current->id !== $doc->id) {
+            throw ValidationException::withMessages(['document' => 'Sólo puede rechazarse el convenio de registro vigente.']);
+        }
+        if ($this->signatureFor($employee, $doc) !== null) {
+            throw ValidationException::withMessages(['document' => 'Ya firmaste este convenio. Acude con RH para cambiarlo.']);
+        }
+
+        return $this->channel->set($user, $employee, Employee::CHANNEL_KIOSK, $reason !== null && trim($reason) !== ''
+            ? 'No aceptó el convenio: '.trim($reason)
+            : 'No aceptó el convenio de registro electrónico');
     }
 
     private static function attachmentsHaveCategory(): bool

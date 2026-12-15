@@ -114,6 +114,22 @@ final class SignatureController extends ApiController
     }
 
     /**
+     * POST /documents/{id}/decline {reason?} → {document_id, attendance_channel: 'kiosk'}.
+     * El colaborador no acepta usar su teléfono: registra sólo en el kiosco de su sucursal.
+     */
+    public function decline(Request $request, int $document): JsonResponse
+    {
+        $user = $this->user($request);
+        $employee = $this->context->employee($user);
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:200']]);
+        $doc = PolicyDocument::query()->whereNotNull('published_at')->findOrFail($document);
+
+        $employee = $this->documents->decline($user, $employee, $doc, $data['reason'] ?? null);
+
+        return $this->data(['document_id' => $doc->id, 'attendance_channel' => $employee->attendance_channel]);
+    }
+
+    /**
      * GET /documents/{id}/pdf (Bearer) → PDF del documento publicado.
      */
     public function pdf(Request $request, int $document): Response

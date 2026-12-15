@@ -112,6 +112,7 @@ Nada se borra: desactivar es baja lógica de la membresía y cierre de tokens.
 | `devices.approve` | Sí |  | · | Sí | · | · | · | · | · | · |
 | `devices.revoke` |  |  | Sí | Sí | · | · | · | · | · | · |
 | `devices.kiosk` |  | Sí | Sí | Sí | · | · | · | · | · | · |
+| `kiosk.roll_call` | Sí |  | · | Sí | · | · | Sí | · | · | · |
 | `reports.view` |  |  | Sí | Sí | Sí | Sí | Sí | · | Sí | Sí |
 | `reports.export` |  |  | · | Sí | Sí | Sí | Sí | · | Sí | Sí |
 | `compliance.view` |  |  | Sí | Sí | Sí | Sí | · | · | Sí | Sí |

@@ -20,6 +20,7 @@ final class PermissionCatalog
         'employees' => ['label' => 'Colaboradores', 'actions' => ['view' => 'Ver', 'create' => 'Dar de alta', 'update' => 'Editar', 'terminate' => 'Dar de baja', 'view_sensitive' => 'Ver identificadores oficiales', 'import' => 'Cargar desde API o archivo', 'bulk_update' => 'Edición en grupo']],
         'schedules' => ['label' => 'Horarios', 'actions' => ['view' => 'Ver', 'manage' => 'Administrar', 'assign' => 'Asignar', 'approve_changes' => 'Autorizar cambios de horario programados']],
         'devices' => ['label' => 'Dispositivos', 'actions' => ['view' => 'Ver', 'approve' => 'Autorizar', 'revoke' => 'Revocar', 'kiosk' => 'Administrar kioscos de sucursal']],
+        'kiosk' => ['label' => 'Kiosco', 'actions' => ['roll_call' => 'Registrar asistencia por lista (gerente)']],
         'reports' => ['label' => 'Reportes', 'actions' => ['view' => 'Ver', 'export' => 'Exportar', 'signed_sheets' => 'Registrar listas semanales firmadas']],
         'compliance' => ['label' => 'Cumplimiento', 'actions' => ['view' => 'Ver alertas', 'resolve' => 'Atender alertas']],
         'alerts' => ['label' => 'Avisos de asistencia', 'actions' => ['geofence' => 'Recibir aviso de entrada o salida fuera de geocerca']],
@@ -103,6 +104,7 @@ final class PermissionCatalog
         'compliance.resolve',
         'settings.legal_manage', 'settings.incidences',
         'reports.signed_sheets',
+        'kiosk.roll_call',
     ];
 
     /**
@@ -158,7 +160,7 @@ final class PermissionCatalog
             self::ROLE_REGIONAL => [...$operationViews, 'reports.export', 'overtime.approve', 'communications.view', 'communications.send', 'alerts.geofence'],
             self::ROLE_BRANCH_MANAGER => [
                 ...$view(['dashboard', 'punches', 'locations', 'rectifications', 'incidences', 'vacations', 'overtime', 'calendar', 'employees', 'schedules', 'devices', 'reports']),
-                'rectifications.approve', 'incidences.approve', 'incidences.create', 'vacations.approve', 'reports.export',
+                'rectifications.approve', 'incidences.approve', 'incidences.create', 'vacations.approve', 'reports.export', 'kiosk.roll_call',
                 'communications.view', 'communications.send', 'alerts.geofence',
             ],
             'Supervisor' => [
