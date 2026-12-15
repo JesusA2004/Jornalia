@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Security\DeviceIntegrityMonitor;
 use App\Domain\Security\DeviceService;
+use App\Domain\Workforce\Usernames;
 use App\Http\Controllers\Api\V1\Support\ApiContext;
 use App\Http\Controllers\Api\V1\Support\OrganizationResolver;
 use App\Http\Controllers\Api\V1\Support\ProfilePresenter;
@@ -39,12 +40,12 @@ final class AuthController extends ApiController
      */
     public function login(LoginRequest $request): JsonResponse
     {
-        $user = User::query()->where('email', $request->string('email')->lower()->toString())->first();
+        $user = Usernames::findUser((string) $request->input('email'));
 
         if ($user === null || ! Hash::check((string) $request->input('password'), (string) $user->password)) {
             $this->audit->log('auth.login_failed', null, 'Intento de inicio de sesión fallido (app móvil)', ['channel' => 'mobile'], $user?->current_organization_id);
 
-            // Mensaje genérico: no revela si el correo existe.
+            // Mensaje genérico: no revela si el correo o usuario existe.
             throw ValidationException::withMessages(['email' => 'Las credenciales proporcionadas no son válidas.']);
         }
 

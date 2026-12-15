@@ -10,7 +10,7 @@ import {
     UserRoundCheck,
 } from '@lucide/vue';
 import { useClipboard } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import EmployeeAccountController from '@/actions/App/Http/Controllers/Web/Admin/EmployeeAccountController';
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
 import DateTimeDisplay from '@/components/app/DateTimeDisplay.vue';
@@ -20,6 +20,7 @@ import SectionCard from '@/components/app/SectionCard.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import UserAvatar from '@/components/app/UserAvatar.vue';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,8 +39,19 @@ const props = defineProps<{
 
 const form = useForm({
     email: props.employeeEmail ?? '',
+    no_email: false,
     mode: 'reset' as 'reset' | 'password',
 });
+
+// Sin correo: entra con su usuario «Nombre Apellido» y una contraseña temporal.
+watch(
+    () => form.no_email,
+    (none) => {
+        if (none) {
+            form.mode = 'password';
+        }
+    },
+);
 const errors = computed(() => form.errors as Record<string, string>);
 
 const copied = ref(false);
@@ -135,6 +147,15 @@ async function copy(): Promise<void> {
                         <p class="text-sm text-warning-soft-foreground/80">
                             Cópiala ahora: no volverá a mostrarse.
                         </p>
+                        <p
+                            v-if="account?.username"
+                            class="mt-1 text-sm text-warning-soft-foreground"
+                        >
+                            Usuario:
+                            <span class="font-mono font-semibold select-all">{{
+                                account.username
+                            }}</span>
+                        </p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -169,8 +190,13 @@ async function copy(): Promise<void> {
                     @click="sendReset"
                 >
                     <Spinner v-if="resetting" />
-                    <Mail v-else aria-hidden="true" />
-                    Enviar restablecimiento
+                    <Mail v-else-if="account.email" aria-hidden="true" />
+                    <KeyRound v-else aria-hidden="true" />
+                    {{
+                        account.email
+                            ? 'Enviar restablecimiento'
+                            : 'Nueva contraseña temporal'
+                    }}
                 </Button>
                 <Button variant="ghost" size="sm" @click="unlinkOpen = true">
                     <Unlink aria-hidden="true" />
@@ -183,7 +209,7 @@ async function copy(): Promise<void> {
             >
                 <UserAvatar
                     :name="account.name"
-                    :subtitle="account.email"
+                    :subtitle="account.email ?? 'Sin correo'"
                     size="lg"
                     show-name
                 />
@@ -208,12 +234,20 @@ async function copy(): Promise<void> {
                     </dd>
                 </div>
                 <div>
+                    <dt class="text-xs text-muted-foreground">Usuario</dt>
+                    <dd class="mt-0.5 font-mono font-medium select-all">
+                        {{ account.username ?? '—' }}
+                    </dd>
+                </div>
+                <div>
                     <dt class="text-xs text-muted-foreground">Correo</dt>
                     <dd class="mt-0.5 font-medium">
                         {{
-                            account.email_verified
-                                ? 'Verificado'
-                                : 'Sin verificar'
+                            !account.email
+                                ? 'No tiene'
+                                : account.email_verified
+                                  ? 'Verificado'
+                                  : 'Sin verificar'
                         }}
                     </dd>
                 </div>
@@ -229,6 +263,7 @@ async function copy(): Promise<void> {
         >
             <form class="grid gap-5" novalidate @submit.prevent="create">
                 <FormField
+                    v-if="!form.no_email"
                     label="Correo de acceso"
                     :error="errors.email"
                     required
@@ -243,10 +278,22 @@ async function copy(): Promise<void> {
                         :aria-invalid="invalid || undefined"
                     />
                 </FormField>
+                <Label
+                    class="flex w-fit cursor-pointer items-center gap-2 text-sm font-normal"
+                >
+                    <Checkbox v-model="form.no_email" />
+                    No tiene correo
+                    <span
+                        v-if="form.no_email"
+                        class="text-xs text-muted-foreground"
+                        >· entra con «Nombre Apellido»</span
+                    >
+                </Label>
 
                 <FormField label="Entrega de contraseña" :error="errors.mode">
                     <RadioGroup
                         v-model="form.mode"
+                        :disabled="form.no_email"
                         class="grid gap-3 sm:grid-cols-2"
                     >
                         <Label
@@ -287,7 +334,9 @@ async function copy(): Promise<void> {
                 <div class="flex justify-end">
                     <Button
                         type="submit"
-                        :disabled="form.processing || !form.email"
+                        :disabled="
+                            form.processing || (!form.no_email && !form.email)
+                        "
                     >
                         <Spinner v-if="form.processing" />
                         <KeyRound v-else aria-hidden="true" />

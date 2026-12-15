@@ -29,7 +29,7 @@ final class ProfilePresenter
         $employee = $this->context->employeeOrNull($user);
 
         return [
-            'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email],
+            'user' => ['id' => $user->id, 'name' => $user->name, 'username' => $user->username, 'email' => $user->email],
             'organization' => ['id' => $organization->id, 'name' => $organization->name, 'timezone' => (string) $organization->timezone],
             'employee' => $employee ? $this->employee($employee) : null,
             'pending_acknowledgements' => $employee ? $this->pendingAcknowledgements($employee) : [],

@@ -89,7 +89,7 @@ it('rechaza credenciales inválidas con un error genérico que no revela si el c
 });
 
 it('valida el cuerpo del inicio de sesión', function () {
-    $this->postJson('/api/v1/auth/login', ['email' => 'no-es-correo'])
+    $this->postJson('/api/v1/auth/login', ['email' => ''])
         ->assertStatus(422)
         ->assertJsonPath('code', 'validation_failed')
         ->assertJsonValidationErrors(['email', 'password', 'device']);
@@ -127,4 +127,11 @@ it('expone health de forma pública', function () {
         ->assertOk()
         ->assertJsonPath('data.status', 'ok')
         ->assertJsonPath('data.time', '2026-11-17T16:00:00Z');
+});
+
+it('inicia sesión en la app con el usuario «Nombre Apellido» cuando no tiene correo', function () {
+    $this->user->forceFill(['email' => null, 'username' => 'Ana Pérez'])->save();
+
+    $this->mobileLogin(($this->deviceInfo)(), email: 'ana perez')->assertOk();
+    $this->assertApiError($this->mobileLogin(($this->deviceInfo)(), 'mala', email: 'Ana Pérez'), 422, 'validation_failed');
 });

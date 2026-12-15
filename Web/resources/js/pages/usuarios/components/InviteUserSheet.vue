@@ -140,7 +140,12 @@ function submit(): void {
 
                 <FormField
                     label="Correo"
-                    required
+                    :required="!form.employee_id"
+                    :description="
+                        form.employee_id
+                            ? 'Opcional: sin correo entra con «Nombre Apellido».'
+                            : undefined
+                    "
                     :error="form.errors.email"
                     v-slot="{ id, describedBy, invalid }"
                 >

@@ -126,6 +126,7 @@ export type DeviceIntegritySignal = 'rooted' | 'jailbroken' | 'emulator' | 'mock
 
 /** POST /api/v1/auth/login */
 export interface LoginRequest {
+    /** Correo o usuario («Nombre Apellido») de quien no tiene correo. */
     email: string;
     password: string;
     device: DeviceInfo;
@@ -181,7 +182,10 @@ export interface Profile {
     user: {
         id: number;
         name: string;
-        email: string;
+        /** Usuario de acceso «Nombre Apellido» (presente si tiene expediente). */
+        username?: string | null;
+        /** `null` cuando el colaborador no tiene correo. */
+        email: string | null;
     };
     organization: OrganizationSummary;
     employee: {

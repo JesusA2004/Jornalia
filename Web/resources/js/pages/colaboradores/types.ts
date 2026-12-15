@@ -225,7 +225,8 @@ export type VacationBalance = {
 export type EmployeeAccount = {
     id: number;
     name: string;
-    email: string;
+    username: string | null;
+    email: string | null;
     status: string;
     last_login_at: string | null;
     email_verified: boolean;

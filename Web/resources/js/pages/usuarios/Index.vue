@@ -373,7 +373,7 @@ function revokeAuthority(): void {
                         >
                     </div>
                     <p class="truncate text-xs text-muted-foreground">
-                        {{ row.email }}
+                        {{ row.email ?? row.username ?? 'Sin correo' }}
                     </p>
                     <p
                         v-if="row.employee"

@@ -192,3 +192,35 @@ it('crea la cuenta del colaborador con contraseña temporal aleatoria mostrada u
         ->and(Hash::check($password, $employee->fresh()->user->password))->toBeTrue();
     $this->assertDatabaseMissing('audit_logs', ['context' => json_encode(['temporary_password' => $password])]);
 });
+
+it('crea la cuenta sin correo con usuario «Nombre Apellido» y entra con él en web y app', function () {
+    $org = $this->organization();
+    $admin = $this->userIn($org, 'Administrador de empresa', allBranches: true);
+    $branch = Branch::query()->create(['code' => 'CENTRO', 'name' => 'Centro']);
+    $this->actingAs($admin)->post('/colaboradores', hirePayload($branch, ['first_name' => 'lucía maría', 'email' => null]));
+    $employee = Employee::query()->where('employee_number', 'A0001')->firstOrFail();
+
+    $this->actingAs($admin)->post("/colaboradores/{$employee->id}/cuenta", ['no_email' => true, 'mode' => 'reset'])
+        ->assertSessionHasNoErrors()->assertSessionHas('temporary_password');
+    $password = session('temporary_password');
+    $user = $employee->fresh()->user;
+
+    expect($user->email)->toBeNull()->and($user->username)->toBe('Lucía Hernández');
+
+    // Homónimo: agrega la inicial del segundo apellido.
+    $this->actingAs($admin)->post('/colaboradores', hirePayload($branch, ['employee_number' => 'A0002', 'first_name' => 'Lucía', 'second_last_name' => 'Soto', 'email' => null]));
+    $twin = Employee::query()->where('employee_number', 'A0002')->firstOrFail();
+    $this->actingAs($admin)->post("/colaboradores/{$twin->id}/cuenta", ['no_email' => true, 'mode' => 'password'])->assertSessionHasNoErrors();
+    expect($twin->fresh()->user->username)->toBe('Lucía Hernández S');
+
+    // Web: sin distinguir mayúsculas, acentos ni espacios de más.
+    auth()->logout();
+    $this->post('/login', ['email' => '  lucia   hernandez ', 'password' => $password])->assertSessionHasNoErrors();
+    $this->assertAuthenticatedAs($user);
+    auth()->logout();
+    $this->post('/login', ['email' => 'Lucía Hernández', 'password' => 'otra'])->assertSessionHasErrors('email');
+
+    // Sin correo, «restablecer» genera una contraseña temporal nueva.
+    $this->actingAs($admin)->post("/colaboradores/{$employee->id}/cuenta/restablecer")->assertSessionHas('temporary_password');
+    expect(Hash::check(session('temporary_password'), $user->fresh()->password))->toBeTrue();
+});

@@ -28,16 +28,22 @@ final class EmployeeAccountService
     ) {}
 
     /**
+     * Sin correo (`$email` vacío) la cuenta usa el usuario «Nombre Apellido» y una contraseña temporal.
+     *
      * @return array{user: User, temporary_password: string|null, reset_link_sent: bool}
      */
-    public function createFor(User $by, Employee $employee, string $email, string $mode, ?string $role = 'Colaborador'): array
+    public function createFor(User $by, Employee $employee, ?string $email, string $mode, ?string $role = 'Colaborador'): array
     {
         if ($employee->user_id !== null) {
             throw ValidationException::withMessages(['email' => 'El colaborador ya tiene una cuenta vinculada.']);
         }
 
-        $email = Str::lower(trim($email));
-        $existing = User::query()->where('email', $email)->first();
+        $email = Str::lower(trim((string) $email));
+        $email = $email === '' ? null : $email;
+        if ($email === null) {
+            $mode = 'password';
+        }
+        $existing = $email !== null ? User::query()->where('email', $email)->first() : null;
         if ($existing !== null && Employee::query()->withoutGlobalScopes()->where('user_id', $existing->id)->exists()) {
             throw ValidationException::withMessages(['email' => 'Ese correo ya está vinculado a otro expediente.']);
         }
@@ -51,15 +57,19 @@ final class EmployeeAccountService
                 $temporary = $mode === 'password' ? $this->temporaryPassword() : null;
                 $user = User::query()->create([
                     'name' => $employee->fullName(),
+                    'username' => Usernames::uniqueFor($employee),
                     'email' => $email,
                     'password' => $temporary ?? Str::password(40),
                     'status' => 'active',
                     'current_organization_id' => $organization->id,
                 ]);
                 // La cuenta la crea un administrador que ya verificó la identidad.
-                $user->forceFill(['email_verified_at' => now()])->save();
+                $user->forceFill(['email_verified_at' => $email !== null ? now() : null])->save();
             } elseif ($mode === 'password') {
                 throw ValidationException::withMessages(['email' => 'El correo ya tiene una cuenta: se vinculará y podrá usar su contraseña actual o restablecerla. Elige «Enviar enlace».']);
+            }
+            if ($user->username === null) {
+                $user->forceFill(['username' => Usernames::uniqueFor($employee, $user->id)])->save();
             }
 
             // Un acceso desactivado sólo se reactiva en Usuarios (con sus validaciones), no aquí.
@@ -91,12 +101,14 @@ final class EmployeeAccountService
         });
 
         $sent = false;
-        if ($mode === 'reset') {
+        if ($mode === 'reset' && $user->email !== null) {
             $sent = Password::sendResetLink(['email' => $user->email]) === Password::RESET_LINK_SENT;
         }
 
         $this->audit->log('employee.account_created', $employee, 'Cuenta de usuario vinculada a '.$employee->fullName(), [
             'user_id' => $user->id,
+            'username' => $user->username,
+            'without_email' => $user->email === null,
             'mode' => $mode,
             'reset_link_sent' => $sent,
         ]);
@@ -104,13 +116,28 @@ final class EmployeeAccountService
         return ['user' => $user, 'temporary_password' => $temporary, 'reset_link_sent' => $sent];
     }
 
-    public function sendReset(Employee $employee): bool
+    /**
+     * Con correo envía el enlace; sin correo genera una contraseña temporal nueva (se muestra una vez).
+     *
+     * @return array{sent: bool, temporary_password: string|null}
+     */
+    public function sendReset(Employee $employee): array
     {
         $user = $employee->user ?? throw ValidationException::withMessages(['email' => 'El colaborador no tiene cuenta vinculada.']);
+
+        if ($user->email === null) {
+            $temporary = $this->temporaryPassword();
+            $user->forceFill(['password' => $temporary])->save();
+            $user->tokens()->delete();
+            $this->audit->log('employee.password_temporary_reset', $employee, 'Contraseña temporal nueva para '.$employee->fullName(), ['user_id' => $user->id]);
+
+            return ['sent' => false, 'temporary_password' => $temporary];
+        }
+
         $sent = Password::sendResetLink(['email' => $user->email]) === Password::RESET_LINK_SENT;
         $this->audit->log('employee.password_reset_sent', $employee, 'Enlace de restablecimiento enviado a '.$employee->fullName(), ['user_id' => $user->id, 'sent' => $sent]);
 
-        return $sent;
+        return ['sent' => $sent, 'temporary_password' => null];
     }
 
     public function unlink(Employee $employee): void

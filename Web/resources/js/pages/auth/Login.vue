@@ -42,17 +42,17 @@ defineProps<{
         class="grid gap-5"
     >
         <div class="grid gap-2">
-            <Label for="email">Correo electrónico</Label>
+            <Label for="email">Usuario o correo</Label>
             <Input
                 id="email"
-                type="email"
+                type="text"
                 name="email"
                 required
                 v-focus
                 :tabindex="1"
-                autocomplete="email"
-                inputmode="email"
-                placeholder="nombre@empresa.com"
+                autocomplete="username"
+                autocapitalize="words"
+                placeholder="Juan Pérez o nombre@empresa.com"
                 class="h-10"
                 :aria-invalid="errors.email ? true : undefined"
             />

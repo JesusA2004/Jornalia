@@ -4,7 +4,8 @@ import type { LaravelPaginator, SelectOption } from '@/types';
 export type OrgUserRow = {
     id: number;
     name: string;
-    email: string;
+    username: string | null;
+    email: string | null;
     account_status: string;
     /** Pertenencia a la organización: active | inactive. */
     status: 'active' | 'inactive';
@@ -53,7 +54,7 @@ export type ReviewFlag =
 export type ReviewUserRow = {
     id: number;
     name: string;
-    email: string;
+    email: string | null;
     roles: string[];
     branches: string[];
     access_all_branches: boolean;

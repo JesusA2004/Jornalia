@@ -45,7 +45,9 @@ export default function LoginScreen() {
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) errs.email = 'Escribe un correo válido.';
+    const login = email.trim();
+    if (login.length === 0) errs.email = 'Escribe tu usuario o correo.';
+    else if (login.includes('@') && !/^\S+@\S+\.\S+$/.test(login)) errs.email = 'Escribe un correo válido.';
     if (password.length === 0) errs.password = 'Escribe tu contraseña.';
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
@@ -145,20 +147,20 @@ export default function LoginScreen() {
             ) : null}
 
             <TextField
-              label="Correo electrónico"
-              icon="mail"
+              label="Usuario o correo"
+              icon="person"
               value={email}
               onChangeText={setEmail}
-              autoCapitalize="none"
-              autoComplete="email"
+              autoCapitalize="words"
+              autoComplete="username"
               autoCorrect={false}
-              keyboardType="email-address"
+              keyboardType="default"
               textContentType="username"
               returnKeyType="next"
               onSubmitEditing={() => passwordRef.current?.focus()}
               error={fieldErrors.email}
               editable={!busy}
-              placeholder="nombre@empresa.com"
+              placeholder="Juan Pérez o correo"
             />
             <TextField
               ref={passwordRef}

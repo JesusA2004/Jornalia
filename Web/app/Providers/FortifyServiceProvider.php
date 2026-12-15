@@ -4,9 +4,11 @@ namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Domain\Security\TwoFactorPolicy;
+use App\Domain\Workforce\Usernames;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -43,6 +45,13 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+
+        // Se entra con correo o con usuario («Nombre Apellido») para quien no tiene correo.
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $user = Usernames::findUser((string) $request->input(Fortify::username()));
+
+            return $user !== null && Hash::check((string) $request->input('password'), (string) $user->password) ? $user : null;
+        });
 
         // Quien tiene un rol administrativo no puede desactivar su doble factor ya confirmado
         // (sí se permite limpiar una configuración que nunca se confirmó).

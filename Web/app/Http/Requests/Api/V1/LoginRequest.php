@@ -21,7 +21,8 @@ final class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email', 'max:255'],
+            // Correo o usuario («Nombre Apellido»); el campo conserva su nombre por compatibilidad.
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
             'device' => ['required', 'array'],
             'device.device_uuid' => ['required', 'uuid'],

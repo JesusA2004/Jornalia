@@ -306,6 +306,7 @@ class EmployeeController extends AdminController
             'account' => $employee->user ? [
                 'id' => $employee->user->id,
                 'name' => $employee->user->name,
+                'username' => $employee->user->username,
                 'email' => $employee->user->email,
                 'status' => $employee->user->status,
                 'last_login_at' => $employee->user->last_login_at?->toIso8601String(),

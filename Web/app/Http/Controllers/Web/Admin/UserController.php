@@ -7,6 +7,7 @@ use App\Domain\Organization\OrganizationProvisioner;
 use App\Domain\Security\PermissionCatalog;
 use App\Domain\Security\TwoFactorPolicy;
 use App\Domain\Security\UserAccessService;
+use App\Domain\Workforce\Usernames;
 use App\Enums\EmployeeStatus;
 use App\Http\Controllers\Web\Admin\Concerns\GuardsAdministrators;
 use App\Http\Requests\Web\Admin\Concerns\OrganizationRules;
@@ -87,6 +88,7 @@ class UserController extends AdminController
             ),
             'id' => $u->id,
             'name' => $u->name,
+            'username' => $u->username,
             'email' => $u->email,
             'account_status' => $u->status,
             'status' => $u->getAttribute('membership_status'),
@@ -121,10 +123,12 @@ class UserController extends AdminController
     public function store(Request $request): RedirectResponse
     {
         $org = $this->organizationId();
-        $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
+        $email = Str::lower(trim((string) $request->input('email')));
+        $request->merge(['email' => $email === '' ? null : $email]);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255'],
+            // Sin correo: requiere expediente y entra con su usuario «Nombre Apellido».
+            'email' => ['nullable', 'required_without:employee_id', 'email', 'max:255'],
             'mode' => ['required', Rule::in(['password', 'reset'])],
             ...$this->accessRules($org),
             'employee_id' => ['nullable', 'integer', $this->existsInOrg('employees')],
@@ -132,7 +136,10 @@ class UserController extends AdminController
 
         $this->assertCanGrant($this->actor($request), $data['roles'], $org);
         $this->assertRoleRules($data, $org);
-        $existing = User::query()->where('email', $data['email'])->first();
+        if (empty($data['email'])) {
+            $data['mode'] = 'password';
+        }
+        $existing = ! empty($data['email']) ? User::query()->where('email', $data['email'])->first() : null;
         if ($existing !== null && $existing->organizations()->where('organizations.id', $org)->exists()) {
             throw ValidationException::withMessages(['email' => 'Ese usuario ya pertenece a la organización.']);
         }
@@ -155,12 +162,15 @@ class UserController extends AdminController
                 $temporary = $data['mode'] === 'password' ? Str::password(16) : null;
                 $user = User::query()->create([
                     'name' => $data['name'],
-                    'email' => $data['email'],
+                    'username' => $employee !== null ? Usernames::uniqueFor($employee) : null,
+                    'email' => $data['email'] ?? null,
                     'password' => $temporary ?? Str::password(40),
                     'status' => 'active',
                     'current_organization_id' => $org,
                 ]);
-                $user->forceFill(['email_verified_at' => now()])->save();
+                $user->forceFill(['email_verified_at' => ! empty($data['email']) ? now() : null])->save();
+            } elseif ($user->username === null && $employee !== null) {
+                $user->forceFill(['username' => Usernames::uniqueFor($employee, $user->id)])->save();
             }
             $user->organizations()->syncWithoutDetaching([$org => ['status' => 'active', 'access_all_branches' => (bool) $data['access_all_branches']]]);
             $this->syncAccess($user, $org, $data);
@@ -169,15 +179,15 @@ class UserController extends AdminController
             return $user;
         });
 
-        $sent = $data['mode'] === 'reset' && Password::sendResetLink(['email' => $user->email]) === Password::RESET_LINK_SENT;
+        $sent = $data['mode'] === 'reset' && $user->email !== null && Password::sendResetLink(['email' => $user->email]) === Password::RESET_LINK_SENT;
 
-        $this->audit->log('user.linked', $user, ($existing ? 'Usuario existente vinculado: ' : 'Usuario creado: ').$user->email, [
+        $this->audit->log('user.linked', $user, ($existing ? 'Usuario existente vinculado: ' : 'Usuario creado: ').($user->email ?? $user->username), [
             'roles' => $data['roles'], 'access_all_branches' => (bool) $data['access_all_branches'], 'branch_ids' => $data['branch_ids'] ?? [],
             'employee_id' => $employee?->id, 'mode' => $data['mode'], 'reset_link_sent' => $sent,
         ]);
 
         if ($temporary !== null) {
-            $request->session()->flash('temporary_password', ['email' => $user->email, 'password' => $temporary]);
+            $request->session()->flash('temporary_password', ['email' => $user->email ?? $user->username, 'password' => $temporary]);
             $this->toast('Usuario creado. Comparte la contraseña temporal de forma segura: no volverá a mostrarse.');
         } else {
             $this->toast($sent ? 'Usuario vinculado. Se envió el enlace para definir contraseña.' : 'Usuario vinculado a la organización.');
@@ -357,6 +367,17 @@ class UserController extends AdminController
     public function reset(Request $request, User $user): RedirectResponse
     {
         $this->ensureMember($user, $this->organizationId());
+        if ($user->email === null) {
+            // Sin correo: contraseña temporal nueva que se entrega en persona.
+            $temporary = Str::password(16);
+            $user->forceFill(['password' => $temporary])->save();
+            $user->tokens()->delete();
+            $this->audit->log('user.password_temporary_reset', $user, 'Contraseña temporal nueva: '.$user->username, []);
+            $request->session()->flash('temporary_password', ['email' => $user->username, 'password' => $temporary]);
+            $this->toast('Contraseña temporal nueva. Entrégala en persona.');
+
+            return back();
+        }
         $sent = Password::sendResetLink(['email' => $user->email]) === Password::RESET_LINK_SENT;
         $this->audit->log('user.password_reset_sent', $user, 'Enlace de restablecimiento enviado: '.$user->email, ['sent' => $sent]);
         $this->toast($sent ? 'Enlace de restablecimiento enviado.' : 'No fue posible enviar el enlace (espera unos minutos antes de reintentar).', $sent ? 'success' : 'warning');
