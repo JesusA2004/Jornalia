@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
-import { ArrowRight, CircleCheck } from '@lucide/vue';
+import { CircleCheck } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
@@ -101,10 +101,7 @@ defineProps<{
             data-test="login-button"
         >
             <Spinner v-if="processing" />
-            <template v-else>
-                Entrar
-                <ArrowRight aria-hidden="true" />
-            </template>
+            <template v-else> Entrar </template>
         </Button>
     </Form>
 </template>
