@@ -39,7 +39,7 @@ export type BranchRow = {
     longitude: string | null;
     /** Registro patronal IMSS del centro de trabajo (null = pendiente). */
     employer_registration: string | null;
-    /** Identificador de Mr. Lana People (null = sólo local). */
+    /** Identificador en la API de personal (null = sólo local). */
     external_id: string | null;
     active: boolean;
     deleted: boolean;

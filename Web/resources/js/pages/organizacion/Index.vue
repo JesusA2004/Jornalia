@@ -103,7 +103,7 @@ const str = (v: unknown): string | null =>
 const origin: Extra = {
     key: 'origin',
     label: 'Origen',
-    value: (r) => (r.external_id ? 'People' : 'Local'),
+    value: (r) => (r.external_id ? 'API' : 'Local'),
     hideBelow: 'lg',
 };
 
@@ -581,8 +581,8 @@ const help: HelpStep[] = [
         icon: MapPin,
     },
     {
-        title: 'Mr. Lana People',
-        text: 'Departamentos, puestos y sucursales con origen «People» se actualizan desde Integraciones.',
+        title: 'API de personal',
+        text: 'Departamentos, puestos y sucursales con origen «API» se actualizan desde Integraciones.',
         icon: Link2,
     },
     {
