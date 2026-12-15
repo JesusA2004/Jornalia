@@ -1,4 +1,4 @@
-import { actionLabel, decideGate, documentStatement, purposeFor, sortDocuments } from '@/features/documents/gate';
+import { actionLabel, applyKioskOnly, decideGate, documentStatement, purposeFor, sortDocuments } from '@/features/documents/gate';
 import { mergeSigned } from '@/features/documents/signedStore';
 import type { PendingDocument, SignedDocument } from '@/types/contracts';
 
@@ -24,6 +24,13 @@ describe('convenio y aviso: bloqueo del marcaje', () => {
     expect(d.blocked).toBe(true);
     expect(d.docs.map((x) => x.code)).toEqual(['CONVENIO_REGISTRO', 'AVISO_PRIVACIDAD']);
     expect(d.fromCache).toBe(false);
+  });
+
+  it('«sólo kiosco»: el convenio deja de bloquear; el aviso sigue', () => {
+    const d = decideGate({ kind: 'ok', docs: [aviso, convenio] }, null);
+    expect(applyKioskOnly(d, true).docs.map((x) => x.code)).toEqual(['AVISO_PRIVACIDAD']);
+    expect(applyKioskOnly(decideGate({ kind: 'ok', docs: [convenio] }, null), true).blocked).toBe(false);
+    expect(applyKioskOnly(d, false)).toBe(d);
   });
 
   it('sin pendientes no bloquea', () => {

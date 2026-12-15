@@ -132,6 +132,8 @@ export default function HomeScreen() {
       // El servidor también exige convenio y aviso vigentes: se recarga el bloqueo y
       // la app muestra el flujo de documentos.
       if (e instanceof ApiRequestError && e.code === 'documents_pending') void documents.refresh();
+      // No aceptó el convenio: sólo marca en el kiosco de su sucursal.
+      if (e instanceof ApiRequestError && e.code === 'kiosk_only') void documents.setKioskOnly(true);
       dispatch({ type: 'failure', message: e instanceof PunchFlowError || e instanceof ApiRequestError ? e.message : describeError(e), cancelled });
     }
   };
@@ -244,7 +246,23 @@ export default function HomeScreen() {
             <Banner tone="danger" icon="lock" title="Este teléfono no puede marcar" message="Pide a RH que lo vuelva a vincular." />
           ) : null}
 
-          {primary ? (
+          {documents.kioskOnly ? (
+            <Card style={styles.center}>
+              <Icon name="store" size={48} color={colors.primary} />
+              <AppText variant="heading" style={{ textAlign: 'center' }}>
+                Marca en el kiosco de tu sucursal
+              </AppText>
+              <Button
+                title="Usar mi teléfono"
+                icon="signature"
+                variant="ghost"
+                onPress={() => {
+                  // Vuelve a pedir el convenio; al firmarlo marca desde el teléfono.
+                  void documents.setKioskOnly(false).then(() => documents.refresh());
+                }}
+              />
+            </Card>
+          ) : primary ? (
             <Pressable
               onPress={() => startPunch(primary)}
               disabled={working || !policy}
@@ -282,15 +300,15 @@ export default function HomeScreen() {
             </Card>
           )}
 
-          {primary && faceReady && !faceRequired && sync.isOnline ? (
+          {primary && !documents.kioskOnly && faceReady && !faceRequired && sync.isOnline ? (
             <Button title="Marcar con rostro" icon="face" variant="secondary" size="lg" disabled={working} onPress={() => startPunch(primary, true)} />
           ) : null}
 
-          {faceToRegister ? (
+          {faceToRegister && !documents.kioskOnly ? (
             <Button title="Registrar mi rostro" icon="face" variant="secondary" size="lg" onPress={() => router.push('/registrar-rostro')} />
           ) : null}
 
-          {types.slice(1).map((t) => (
+          {(documents.kioskOnly ? [] : types.slice(1)).map((t) => (
             <Button
               key={t}
               title={PUNCH_ACTION_LABEL[t]}

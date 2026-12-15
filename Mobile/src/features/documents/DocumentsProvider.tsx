@@ -1,11 +1,13 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
+import * as SecureStore from 'expo-secure-store';
+
 import { ApiRequestError, NetworkError } from '@/api/errors';
 import { api } from '@/services/container';
 import { cacheGet, cacheSet } from '@/storage/db';
 import type { PendingDocument } from '@/types/contracts';
 
-import { decideGate, type FetchOutcome, type GateDecision } from './gate';
+import { AGREEMENT_CODE, applyKioskOnly, decideGate, type FetchOutcome, type GateDecision } from './gate';
 
 const CACHE_KEY = 'documents.pending';
 
@@ -14,7 +16,12 @@ interface DocumentsValue extends GateDecision {
   refresh: () => Promise<void>;
   /** Quita de la lista un documento ya firmado/aceptado. */
   markSigned: (id: number) => void;
+  /** No aceptó el convenio: marca sólo en el kiosco de su sucursal. */
+  kioskOnly: boolean;
+  setKioskOnly: (value: boolean) => Promise<void>;
 }
+
+const kioskKey = (userId: number) => `kiosk_only_${userId}`;
 
 const DocumentsContext = createContext<DocumentsValue | null>(null);
 
@@ -40,6 +47,21 @@ async function loadDecision(): Promise<GateDecision> {
 export function DocumentsProvider({ userId, children }: { userId: number; children: ReactNode }) {
   const [decision, setDecision] = useState<GateDecision>({ blocked: false, docs: [], fromCache: false });
   const [loading, setLoading] = useState(true);
+  const [kioskOnly, setKioskOnlyState] = useState(false);
+
+  useEffect(() => {
+    void SecureStore.getItemAsync(kioskKey(userId))
+      .then((v) => setKioskOnlyState(v === '1'))
+      .catch(() => undefined);
+  }, [userId]);
+
+  const setKioskOnly = useCallback(
+    async (value: boolean) => {
+      setKioskOnlyState(value);
+      await (value ? SecureStore.setItemAsync(kioskKey(userId), '1') : SecureStore.deleteItemAsync(kioskKey(userId))).catch(() => undefined);
+    },
+    [userId],
+  );
 
   const refresh = useCallback(async () => {
     setDecision(await loadDecision());
@@ -60,13 +82,18 @@ export function DocumentsProvider({ userId, children }: { userId: number; childr
 
   const markSigned = useCallback((id: number) => {
     setDecision((d) => {
+      // Firmó el convenio: vuelve a marcar desde su teléfono.
+      if (d.docs.some((x) => x.id === id && x.code === AGREEMENT_CODE)) void setKioskOnly(false);
       const docs = d.docs.filter((x) => x.id !== id);
       void cacheSet(CACHE_KEY, docs).catch(() => undefined);
       return { ...d, docs, blocked: docs.length > 0 };
     });
-  }, []);
+  }, [setKioskOnly]);
 
-  const value = useMemo<DocumentsValue>(() => ({ ...decision, loading, refresh, markSigned }), [decision, loading, refresh, markSigned]);
+  const value = useMemo<DocumentsValue>(
+    () => ({ ...applyKioskOnly(decision, kioskOnly), loading, refresh, markSigned, kioskOnly, setKioskOnly }),
+    [decision, kioskOnly, loading, refresh, markSigned, setKioskOnly],
+  );
   return <DocumentsContext.Provider value={value}>{children}</DocumentsContext.Provider>;
 }
 

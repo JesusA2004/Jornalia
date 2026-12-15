@@ -5,6 +5,7 @@ import type {
   CalendarResponse,
   ChallengeResponse,
   Device,
+  DocumentDeclineResult,
   DocumentSignResult,
   FaceChallenge,
   FaceEnrollmentStatus,
@@ -85,6 +86,9 @@ export function createEndpoints(api: ApiClient) {
       /** Convenio de registro y aviso de privacidad pendientes (bloqueantes). */
       pending: () => api.get<PendingDocument[]>('/documents/pending').then((r) => r.data),
       sign: (id: number, body: SignRequest) => api.post<DocumentSignResult>(`/documents/${id}/sign`, body).then((r) => r.data ?? null),
+      /** No acepta el convenio de registro: marca sólo en el kiosco de su sucursal. */
+      decline: (id: number, reason?: string) =>
+        api.post<DocumentDeclineResult>(`/documents/${id}/decline`, reason ? { reason } : {}).then((r) => r.data),
       /** Documentos ya firmados/aceptados (consulta). */
       signed: () => api.get<SignedDocument[]>('/documents').then((r) => r.data),
     },

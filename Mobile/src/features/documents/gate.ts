@@ -41,6 +41,18 @@ export function decideGate(outcome: FetchOutcome, cached: PendingDocument[] | nu
   return { blocked: false, docs: [], fromCache: cached !== null };
 }
 
+export const AGREEMENT_CODE = 'CONVENIO_REGISTRO';
+
+/**
+ * «Sólo kiosco»: el colaborador no aceptó el convenio de registro (usa el kiosco de su
+ * sucursal). El convenio deja de bloquear la app; el aviso de privacidad sigue.
+ */
+export function applyKioskOnly(d: GateDecision, kioskOnly: boolean): GateDecision {
+  if (!kioskOnly) return d;
+  const docs = d.docs.filter((x) => x.code !== AGREEMENT_CODE);
+  return { ...d, docs, blocked: docs.length > 0 };
+}
+
 /** Propósito de la firma según el documento. */
 export function purposeFor(doc: Pick<PendingDocument, 'code' | 'purpose'>): ConsentPurpose {
   if (doc.purpose) return doc.purpose;

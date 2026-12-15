@@ -10,7 +10,8 @@ import { Screen } from '@/components/ui/Screen';
 import { AppText, Banner, Button, Card, LoadingState } from '@/components/ui/primitives';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useDocuments } from '@/features/documents/DocumentsProvider';
-import { actionLabel, documentStatement, purposeFor } from '@/features/documents/gate';
+import { describeError } from '@/api/errors';
+import { actionLabel, AGREEMENT_CODE, documentStatement, purposeFor } from '@/features/documents/gate';
 import { saveLocalSigned, toSignedDocument } from '@/features/documents/signedStore';
 import { api } from '@/services/container';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -27,12 +28,31 @@ export default function PendingDocumentsScreen() {
   const { colors } = useTheme();
   const [read, setRead] = useState<Record<number, boolean>>({});
   const [signing, setSigning] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const doc = docs.docs[0] ?? null;
   const total = docs.docs.length;
 
   if (!doc) return <LoadingState label="Cargando…" />;
   const accepted = read[doc.id] === true;
   const verb = actionLabel(doc.code);
+  const isAgreement = doc.code === AGREEMENT_CODE;
+
+  // No acepta el convenio: el servidor lo deja en «Usa kiosco» y la app deja de pedirlo.
+  const decline = () =>
+    Alert.alert('¿No aceptas?', 'Registrarás tu asistencia sólo en el kiosco de tu sucursal.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Usaré el kiosco',
+        onPress: () => {
+          setDeclining(true);
+          void api.documents
+            .decline(doc.id)
+            .then(() => docs.setKioskOnly(true))
+            .catch((e: unknown) => Alert.alert('No se guardó', describeError(e)))
+            .finally(() => setDeclining(false));
+        },
+      },
+    ]);
 
   return (
     <Screen
@@ -61,7 +81,18 @@ export default function PendingDocumentsScreen() {
               Leí el documento completo
             </AppText>
           </Pressable>
-          <Button title={verb} icon="signature" size="lg" disabled={!accepted} onPress={() => setSigning(true)} />
+          <Button title={verb} icon="signature" size="lg" disabled={!accepted || declining} onPress={() => setSigning(true)} />
+          {isAgreement ? (
+            <Button
+              title="No acepto, usaré el kiosco"
+              icon="store"
+              variant="secondary"
+              size="lg"
+              loading={declining}
+              disabled={declining || docs.fromCache}
+              onPress={decline}
+            />
+          ) : null}
         </View>
       }>
       <BrandGradient style={{ borderRadius: radius.xl, padding: spacing.xl, gap: spacing.sm }}>
