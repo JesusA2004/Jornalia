@@ -26,7 +26,8 @@ class ScheduleRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge(['code' => strtoupper(trim((string) $this->input('code')))]);
+        // La clave es opcional: si no llega, el servidor la genera (alta) o conserva la actual (edición).
+        $this->merge(['code' => $this->filled('code') ? strtoupper(trim((string) $this->input('code'))) : null]);
     }
 
     /**
@@ -40,7 +41,7 @@ class ScheduleRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:120'],
-            'code' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9._-]+$/', $this->uniqueInOrg('schedules', 'code', $schedule instanceof Schedule ? $schedule->id : null)],
+            'code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Z0-9._-]+$/', $this->uniqueInOrg('schedules', 'code', $schedule instanceof Schedule ? $schedule->id : null)],
             'type' => ['required', Rule::enum(ScheduleType::class)],
             'shift_kind' => ['required', Rule::enum(ShiftKind::class)],
             'cycle_length_days' => ['required', 'integer', 'min:1', 'max:56'],

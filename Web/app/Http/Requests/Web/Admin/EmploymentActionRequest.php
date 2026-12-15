@@ -52,8 +52,8 @@ class EmploymentActionRequest extends FormRequest
             'rehire' => [
                 'starts_on' => ['required', 'date'],
                 'seniority_starts_on' => ['nullable', 'date', 'before_or_equal:starts_on'],
-                'contract_type' => ['required', Rule::enum(ContractType::class)],
-                'work_modality' => ['required', Rule::enum(WorkModality::class)],
+                'contract_type' => ['nullable', Rule::enum(ContractType::class)],
+                'work_modality' => ['nullable', Rule::enum(WorkModality::class)],
                 'legal_entity_id' => ['nullable', 'integer', $this->existsInOrg('legal_entities')],
                 ...$this->assignmentRules(branchRequired: true),
             ],

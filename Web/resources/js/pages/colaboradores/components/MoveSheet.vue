@@ -31,34 +31,18 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { default: false });
 
-const FIELD_LABELS: Record<AssignmentField, string> = {
+const FIELD_LABELS: Partial<Record<AssignmentField, string>> = {
     branch_id: 'Sucursal',
-    work_center_id: 'Centro de trabajo',
     department_id: 'Departamento',
-    subdepartment_id: 'Subdepartamento',
-    area_id: 'Área',
     position_id: 'Puesto',
-    employee_group_id: 'Grupo',
     schedule_id: 'Horario',
-    supervisor_employee_id: 'Supervisor',
-    attendance_policy_id: 'Política de asistencia',
+    supervisor_employee_id: 'Jefe inmediato',
 };
 
 const available = computed<AssignmentField[]>(() =>
     props.scheduleOnly
         ? ['schedule_id']
-        : [
-              'branch_id',
-              'department_id',
-              'subdepartment_id',
-              'area_id',
-              'position_id',
-              'employee_group_id',
-              'schedule_id',
-              'supervisor_employee_id',
-              'work_center_id',
-              'attendance_policy_id',
-          ],
+        : (Object.keys(FIELD_LABELS) as AssignmentField[]),
 );
 
 const form = useForm({
@@ -95,15 +79,18 @@ watch(open, (isOpen) => {
     form.fields = props.scheduleOnly ? ['schedule_id'] : [];
     values.work_center_id = str(props.current?.work_center_id);
     values.branch_id = str(props.current?.branch_id);
-    values.department_id = str(props.current?.department_id);
-    values.subdepartment_id = str(props.current?.subdepartment_id);
+    // Un solo campo «Departamento»: muestra el subdepartamento si lo hay.
+    values.department_id = str(
+        props.current?.subdepartment_id ?? props.current?.department_id,
+    );
+    values.subdepartment_id = null;
     values.area_id = str(props.current?.area_id);
     values.position_id = str(props.current?.position_id);
     values.employee_group_id = str(props.current?.employee_group_id);
     values.supervisor_employee_id = str(props.current?.supervisor_employee_id);
     values.schedule_id = str(props.current?.schedule_id);
     values.attendance_policy_id = str(props.current?.attendance_policy_id);
-    if (props.preset) {
+    if (props.preset && FIELD_LABELS[props.preset]) {
         form.fields = [props.preset];
     }
 });
@@ -166,7 +153,7 @@ function submit(): void {
             :error="errors.fields"
             required
         >
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Label
                     v-for="field in available"
                     :key="field"

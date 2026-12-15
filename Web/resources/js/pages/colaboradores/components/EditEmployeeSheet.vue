@@ -5,6 +5,7 @@ import { computed, watch } from 'vue';
 import EmployeeController from '@/actions/App/Http/Controllers/Web/Admin/EmployeeController';
 import DatePicker from '@/components/app/DatePicker.vue';
 import FormField from '@/components/app/FormField.vue';
+import OptionalSection from '@/components/app/OptionalSection.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -20,12 +21,9 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false });
 
 const form = useForm({
-    employee_number: '',
     first_name: '',
     last_name: '',
     second_last_name: '',
-    email: '',
-    phone: '',
     birth_date: null as string | null,
     update_identifiers: false,
     curp: '',
@@ -41,12 +39,9 @@ watch(open, (isOpen) => {
     }
 
     form.clearErrors();
-    form.employee_number = props.employee.employee_number;
     form.first_name = props.employee.first_name;
     form.last_name = props.employee.last_name;
     form.second_last_name = props.employee.second_last_name ?? '';
-    form.email = props.employee.email ?? '';
-    form.phone = props.employee.phone ?? '';
     form.birth_date = props.employee.birth_date;
     form.update_identifiers = false;
     form.curp = '';
@@ -79,12 +74,12 @@ function submit(): void {
     <FormSheet
         v-model:open="open"
         title="Editar datos"
-        description="Datos personales y de contacto."
+        description="Nombre y datos oficiales."
         :icon="UserPen"
         :processing="form.processing"
         @submit="submit"
     >
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid gap-5 sm:grid-cols-3">
             <FormField
                 label="Nombre(s)"
                 :error="errors.first_name"
@@ -94,19 +89,6 @@ function submit(): void {
                 <Input
                     :id="id"
                     v-model="form.first_name"
-                    :aria-invalid="invalid || undefined"
-                />
-            </FormField>
-            <FormField
-                label="Número de empleado"
-                :error="errors.employee_number"
-                required
-                v-slot="{ id, invalid }"
-            >
-                <Input
-                    :id="id"
-                    v-model="form.employee_number"
-                    class="font-mono"
                     :aria-invalid="invalid || undefined"
                 />
             </FormField>
@@ -133,117 +115,94 @@ function submit(): void {
                     :aria-invalid="invalid || undefined"
                 />
             </FormField>
-            <FormField
-                label="Correo"
-                :error="errors.email"
-                v-slot="{ id, invalid }"
-            >
-                <Input
-                    :id="id"
-                    v-model="form.email"
-                    type="email"
-                    :aria-invalid="invalid || undefined"
-                />
-            </FormField>
-            <FormField
-                label="Teléfono"
-                :error="errors.phone"
-                v-slot="{ id, invalid }"
-            >
-                <Input
-                    :id="id"
-                    v-model="form.phone"
-                    type="tel"
-                    :aria-invalid="invalid || undefined"
-                />
-            </FormField>
-            <FormField
-                label="Fecha de nacimiento"
-                :error="errors.birth_date"
-                v-slot="{ id, invalid }"
-            >
-                <DatePicker
-                    :id="id"
-                    v-model="form.birth_date"
-                    :max="todayIso()"
-                    dropdowns
-                    clearable
-                    :invalid="invalid"
-                />
-            </FormField>
         </div>
 
-        <div
-            v-if="canSensitive"
-            class="rounded-xl border border-dashed bg-surface-2 p-4"
-        >
-            <div class="flex items-center justify-between gap-3">
-                <Label
-                    for="update-identifiers"
-                    class="flex items-center gap-2 text-sm font-semibold"
+        <OptionalSection title="Datos oficiales (opcional)">
+            <div class="grid gap-5 sm:grid-cols-2">
+                <FormField
+                    label="Fecha de nacimiento"
+                    :error="errors.birth_date"
+                    v-slot="{ id, invalid }"
                 >
-                    <IdCard
-                        class="size-4 text-brand-strong"
-                        aria-hidden="true"
+                    <DatePicker
+                        :id="id"
+                        v-model="form.birth_date"
+                        :max="todayIso()"
+                        dropdowns
+                        clearable
+                        :invalid="invalid"
                     />
-                    Reemplazar identificadores
-                </Label>
-                <Switch
-                    id="update-identifiers"
-                    v-model="form.update_identifiers"
-                />
+                </FormField>
             </div>
-            <div
-                v-if="form.update_identifiers"
-                class="mt-4 grid gap-4 sm:grid-cols-3"
-            >
-                <FormField
-                    label="CURP"
-                    :error="errors.curp"
-                    v-slot="{ id, invalid }"
-                >
-                    <Input
-                        :id="id"
-                        v-model="form.curp"
-                        maxlength="18"
-                        class="font-mono uppercase"
-                        autocomplete="off"
-                        :aria-invalid="invalid || undefined"
+            <div v-if="canSensitive" class="mt-5 rounded-xl bg-surface-2 p-4">
+                <div class="flex items-center justify-between gap-3">
+                    <Label
+                        for="update-identifiers"
+                        class="flex items-center gap-2 text-sm font-semibold"
+                    >
+                        <IdCard
+                            class="size-4 text-brand-strong"
+                            aria-hidden="true"
+                        />
+                        Reemplazar identificadores
+                    </Label>
+                    <Switch
+                        id="update-identifiers"
+                        v-model="form.update_identifiers"
                     />
-                </FormField>
-                <FormField
-                    label="RFC"
-                    :error="errors.rfc"
-                    v-slot="{ id, invalid }"
+                </div>
+                <div
+                    v-if="form.update_identifiers"
+                    class="mt-4 grid gap-4 sm:grid-cols-3"
                 >
-                    <Input
-                        :id="id"
-                        v-model="form.rfc"
-                        maxlength="13"
-                        class="font-mono uppercase"
-                        autocomplete="off"
-                        :aria-invalid="invalid || undefined"
-                    />
-                </FormField>
-                <FormField
-                    label="NSS"
-                    :error="errors.nss"
-                    v-slot="{ id, invalid }"
-                >
-                    <Input
-                        :id="id"
-                        v-model="form.nss"
-                        maxlength="11"
-                        inputmode="numeric"
-                        class="font-mono"
-                        autocomplete="off"
-                        :aria-invalid="invalid || undefined"
-                    />
-                </FormField>
-                <p class="text-xs text-muted-foreground sm:col-span-3">
-                    Los campos vacíos se borran del expediente.
-                </p>
+                    <FormField
+                        label="CURP"
+                        :error="errors.curp"
+                        v-slot="{ id, invalid }"
+                    >
+                        <Input
+                            :id="id"
+                            v-model="form.curp"
+                            maxlength="18"
+                            class="font-mono uppercase"
+                            autocomplete="off"
+                            :aria-invalid="invalid || undefined"
+                        />
+                    </FormField>
+                    <FormField
+                        label="RFC"
+                        :error="errors.rfc"
+                        v-slot="{ id, invalid }"
+                    >
+                        <Input
+                            :id="id"
+                            v-model="form.rfc"
+                            maxlength="13"
+                            class="font-mono uppercase"
+                            autocomplete="off"
+                            :aria-invalid="invalid || undefined"
+                        />
+                    </FormField>
+                    <FormField
+                        label="NSS"
+                        :error="errors.nss"
+                        v-slot="{ id, invalid }"
+                    >
+                        <Input
+                            :id="id"
+                            v-model="form.nss"
+                            maxlength="11"
+                            inputmode="numeric"
+                            class="font-mono"
+                            autocomplete="off"
+                            :aria-invalid="invalid || undefined"
+                        />
+                    </FormField>
+                    <p class="text-xs text-muted-foreground sm:col-span-3">
+                        Los campos vacíos se borran del expediente.
+                    </p>
+                </div>
             </div>
-        </div>
+        </OptionalSection>
     </FormSheet>
 </template>

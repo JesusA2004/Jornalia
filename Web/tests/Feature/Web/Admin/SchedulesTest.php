@@ -166,3 +166,20 @@ it('actualiza segmentos sin borrado físico', function () {
     $this->actingAs($admin)->put("/horarios/{$schedule->id}", schedulePayload())->assertSessionHasNoErrors();
     expect($schedule->segments()->count())->toBe(6);
 });
+
+it('genera la clave del horario y la conserva al editar sin clave', function () {
+    $org = $this->organization();
+    $admin = $this->userIn($org, 'Administrador de empresa', allBranches: true);
+    $payload = schedulePayload(['name' => 'Matutino L–S']);
+    unset($payload['code']);
+
+    $this->actingAs($admin)->post('/horarios', $payload)->assertSessionHasNoErrors();
+    $schedule = Schedule::query()->where('name', 'Matutino L–S')->firstOrFail();
+    expect($schedule->code)->toBe('MATUTINO-L-S');
+
+    $this->actingAs($admin)->post('/horarios', $payload)->assertSessionHasNoErrors();
+    expect(Schedule::query()->where('code', 'MATUTINO-L-S-2')->exists())->toBeTrue();
+
+    $this->actingAs($admin)->put("/horarios/{$schedule->id}", $payload)->assertSessionHasNoErrors();
+    expect($schedule->fresh()->code)->toBe('MATUTINO-L-S');
+});

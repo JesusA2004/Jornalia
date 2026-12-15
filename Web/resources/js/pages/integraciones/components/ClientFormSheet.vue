@@ -156,19 +156,6 @@ function submit(): void {
                         </FormField>
 
                         <FormField
-                            label="Descripción"
-                            hint="Opcional"
-                            :error="form.errors.description"
-                            v-slot="{ id }"
-                        >
-                            <Input
-                                :id="id"
-                                v-model="form.description"
-                                maxlength="255"
-                            />
-                        </FormField>
-
-                        <FormField
                             label="Responsable"
                             description="El token sólo puede lo que esta persona puede."
                             :error="form.errors.responsible_user_id"

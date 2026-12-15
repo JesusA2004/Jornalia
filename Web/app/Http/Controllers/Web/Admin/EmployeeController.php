@@ -152,7 +152,8 @@ class EmployeeController extends AdminController
             ],
             'bulk' => $user->can('bulkUpdate', Employee::class) ? [
                 'branches' => $this->options(Branch::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
-                'departments' => $this->options(Department::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
+                // Un solo campo: departamentos y subdepartamentos con su ruta («Ventas › Mostrador»).
+                'departments' => $this->departmentOptions(),
                 'groups' => $this->options(EmployeeGroup::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
                 'schedules' => $this->options(Schedule::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
             ] : null,
@@ -170,7 +171,6 @@ class EmployeeController extends AdminController
 
         return Inertia::render('colaboradores/Create', [
             'options' => $this->formOptions($request),
-            'suggested_number' => $this->suggestNumber(),
             'can' => ['sensitive' => $request->user()?->can('employees.view_sensitive') ?? false],
         ]);
     }
@@ -421,7 +421,8 @@ class EmployeeController extends AdminController
             'work_centers' => $this->options(WorkCenter::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
             'branches' => Branch::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code', 'work_center_id', 'region'])
                 ->map(fn (Branch $b) => ['value' => (string) $b->id, 'label' => $b->name, 'description' => $b->region ?: $b->code, 'work_center_id' => $b->work_center_id ? (string) $b->work_center_id : null])->values(),
-            'departments' => $this->options(Department::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'code'])),
+            // Un solo campo: departamentos y subdepartamentos con su ruta («Ventas › Mostrador»).
+            'departments' => $this->departmentOptions(),
             // Subdepartamento = departamento hijo; se filtra por el departamento elegido.
             'subdepartments' => Department::query()->where('active', true)->whereNotNull('parent_id')->orderBy('name')->get(['id', 'name', 'code', 'parent_id'])
                 ->map(fn (Department $d) => ['value' => (string) $d->id, 'label' => $d->name, 'description' => $d->code, 'department_id' => (string) $d->parent_id])->values(),
@@ -436,6 +437,20 @@ class EmployeeController extends AdminController
             'contract_types' => array_map(fn (ContractType $c) => ['value' => $c->value, 'label' => self::contractLabel($c)], ContractType::cases()),
             'work_modalities' => array_map(fn (WorkModality $m) => ['value' => $m->value, 'label' => self::modalityLabel($m)], WorkModality::cases()),
         ];
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    private function departmentOptions(): array
+    {
+        $all = Department::query()->where('active', true)->get(['id', 'name', 'parent_id']);
+        $names = Department::query()->withTrashed()->whereIn('id', $all->pluck('parent_id')->filter()->unique())->pluck('name', 'id');
+
+        return $all->map(fn (Department $d) => [
+            'value' => (string) $d->id,
+            'label' => $d->parent_id !== null && isset($names[$d->parent_id]) ? $names[$d->parent_id].' › '.$d->name : $d->name,
+        ])->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
     }
 
     public static function contractLabel(ContractType $c): string
@@ -457,19 +472,6 @@ class EmployeeController extends AdminController
             WorkModality::Hybrid => 'Híbrida',
             WorkModality::Field => 'En campo',
         };
-    }
-
-    private function suggestNumber(): string
-    {
-        $numbers = Employee::query()->pluck('employee_number');
-        $max = 0;
-        foreach ($numbers as $n) {
-            if (preg_match('/^\d+$/', (string) $n)) {
-                $max = max($max, (int) $n);
-            }
-        }
-
-        return str_pad((string) ($max + 1), 5, '0', STR_PAD_LEFT);
     }
 
     private function currentAssignment(Employee $employee, string $date): ?EmploymentAssignment

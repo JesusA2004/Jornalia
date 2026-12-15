@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Legal\LegalFramework;
+use App\Domain\Organization\BranchWorkCenters;
 use App\Domain\Workforce\ScheduleLegalValidator;
 use App\Enums\ScheduleType;
 use App\Enums\ShiftKind;
@@ -11,6 +12,7 @@ use App\Http\Requests\Web\Admin\ScheduleRequest;
 use App\Models\EmploymentAssignment;
 use App\Models\Schedule;
 use App\Models\ScheduleSegment;
+use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -132,7 +134,9 @@ class ScheduleController extends AdminController
         $this->validator->assertValid($data, $segments, $request->legalDates());
 
         $schedule = DB::transaction(function () use ($data, $segments) {
-            $schedule = Schedule::query()->create($this->attributes($data));
+            $attrs = $this->attributes($data);
+            $attrs['code'] ??= BranchWorkCenters::uniqueCode('schedules', (string) $data['name'], app(CurrentOrganization::class)->require()->id);
+            $schedule = Schedule::query()->create($attrs);
             $schedule->segments()->createMany($segments);
 
             return $schedule;
@@ -338,12 +342,15 @@ class ScheduleController extends AdminController
      */
     private function attributes(array $data): array
     {
-        $attrs = Arr::only($data, ['name', 'code', 'type', 'shift_kind', 'cycle_length_days', 'cycle_anchor_date', 'tolerance_minutes', 'flex_minutes', 'description']);
+        $attrs = Arr::only($data, ['name', 'type', 'shift_kind', 'cycle_length_days', 'cycle_anchor_date', 'tolerance_minutes', 'flex_minutes', 'description']);
         $attrs['active'] = (bool) ($data['active'] ?? true);
         if ((int) $attrs['cycle_length_days'] === 7 && empty($attrs['cycle_anchor_date'])) {
             $attrs['cycle_anchor_date'] = null;
         }
         $attrs['shift_kind'] = ShiftKind::from($attrs['shift_kind']);
+        if (filled($data['code'] ?? null)) {
+            $attrs['code'] = $data['code'];
+        }
 
         return $attrs;
     }

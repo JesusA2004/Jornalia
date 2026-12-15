@@ -16,7 +16,6 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import type { SelectOption } from '@/types';
 
 /**
@@ -115,20 +114,6 @@ function submit(): void {
                         :min="today"
                         :invalid="invalid"
                         :presets="false"
-                    />
-                </FormField>
-                <FormField
-                    label="Comentario"
-                    hint="Opcional"
-                    :error="form.errors.comment"
-                    v-slot="{ id }"
-                >
-                    <Textarea
-                        :id="id"
-                        v-model="form.comment"
-                        rows="3"
-                        maxlength="1000"
-                        placeholder="Algo que deba saber quien aprueba…"
                     />
                 </FormField>
             </form>

@@ -5,9 +5,13 @@ namespace App\Domain\Workforce;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Security\DeviceService;
 use App\Enums\EmployeeStatus;
+use App\Models\Branch;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\EmploymentAssignment;
+use App\Models\LegalEntity;
+use App\Models\Position;
 use App\Models\Schedule;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
@@ -44,7 +48,9 @@ final class WorkforceService
      */
     public function hire(User $by, array $person, array $employment, array $assignment): Employee
     {
-        $startsOn = CarbonImmutable::parse($employment['starts_on'])->toDateString();
+        $startsOn = $this->startsOn($employment['starts_on'] ?? null);
+        $person['employee_number'] = filled($person['employee_number'] ?? null) ? $person['employee_number'] : $this->nextEmployeeNumber();
+        $assignment = $this->completeAssignment($assignment);
         $this->assertScheduleLegal($assignment['schedule_id'] ?? null, $startsOn);
 
         return DB::transaction(function () use ($by, $person, $employment, $assignment, $startsOn) {
@@ -150,7 +156,8 @@ final class WorkforceService
             throw ValidationException::withMessages(['starts_on' => 'El colaborador ya tiene una relación laboral activa.']);
         }
 
-        $startsOn = CarbonImmutable::parse($employment['starts_on'])->toDateString();
+        $startsOn = $this->startsOn($employment['starts_on'] ?? null);
+        $assignment = $this->completeAssignment($assignment);
         $last = $employee->employments()->orderByDesc('starts_on')->first();
         if ($last !== null && $last->ends_on !== null && CarbonImmutable::parse($startsOn)->lte($last->ends_on)) {
             throw ValidationException::withMessages(['starts_on' => 'El reingreso debe ser posterior a la última baja ('.$last->ends_on->format('d/m/Y').').']);
@@ -197,7 +204,7 @@ final class WorkforceService
             throw ValidationException::withMessages(['effective_from' => 'La vigencia es posterior al fin de la relación laboral.']);
         }
 
-        $changes = Arr::only($changes, self::ASSIGNMENT_FIELDS);
+        $changes = $this->completeChanges(Arr::only($changes, self::ASSIGNMENT_FIELDS));
         if (array_key_exists('supervisor_employee_id', $changes) && (int) $changes['supervisor_employee_id'] === $employee->id) {
             throw ValidationException::withMessages(['supervisor_employee_id' => 'Un colaborador no puede ser su propio supervisor.']);
         }
@@ -250,6 +257,114 @@ final class WorkforceService
         });
     }
 
+    /**
+     * Siguiente número de empleado numérico libre en la organización
+     * (incluye bajas: el número nunca se reutiliza).
+     */
+    public function nextEmployeeNumber(): string
+    {
+        $max = 0;
+        foreach (Employee::query()->withTrashed()->pluck('employee_number') as $n) {
+            if (preg_match('/^\d+$/', (string) $n)) {
+                $max = max($max, (int) $n);
+            }
+        }
+
+        return str_pad((string) ($max + 1), 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Completa la asignación con lo que se puede deducir:
+     *  - un subdepartamento elegido como «departamento» se separa en departamento + subdepartamento;
+     *  - sin departamento, se toma el del puesto;
+     *  - sin centro de trabajo, se toma el de la sucursal.
+     *
+     * @param  array<string, mixed>  $assignment
+     * @return array<string, mixed>
+     */
+    public function completeAssignment(array $assignment): array
+    {
+        if (blank($assignment['department_id'] ?? null) && filled($assignment['position_id'] ?? null)) {
+            $assignment['department_id'] = Position::query()->whereKey((int) $assignment['position_id'])->value('department_id');
+        }
+        $assignment = $this->splitDepartment($assignment);
+
+        if (blank($assignment['work_center_id'] ?? null) && filled($assignment['branch_id'] ?? null)) {
+            $assignment['work_center_id'] = Branch::query()->whereKey((int) $assignment['branch_id'])->value('work_center_id');
+        }
+
+        return $assignment;
+    }
+
+    /**
+     * Igual que completeAssignment(), pero sólo sobre los campos que cambian en un movimiento.
+     *
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private function completeChanges(array $changes): array
+    {
+        if (array_key_exists('department_id', $changes)) {
+            $split = $this->splitDepartment(['department_id' => $changes['department_id'], 'subdepartment_id' => $changes['subdepartment_id'] ?? null]);
+            $changes['department_id'] = $split['department_id'];
+            $changes['subdepartment_id'] = $split['subdepartment_id'];
+        }
+        if (array_key_exists('branch_id', $changes) && ! array_key_exists('work_center_id', $changes) && filled($changes['branch_id'])) {
+            $center = Branch::query()->whereKey((int) $changes['branch_id'])->value('work_center_id');
+            if ($center !== null) {
+                $changes['work_center_id'] = $center;
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Un solo campo «Departamento» puede traer un subdepartamento: se guarda
+     * como departamento superior + subdepartamento.
+     *
+     * @param  array<string, mixed>  $assignment
+     * @return array<string, mixed>
+     */
+    private function splitDepartment(array $assignment): array
+    {
+        $departmentId = filled($assignment['department_id'] ?? null) ? (int) $assignment['department_id'] : null;
+        $subId = filled($assignment['subdepartment_id'] ?? null) ? (int) $assignment['subdepartment_id'] : null;
+
+        if ($departmentId !== null) {
+            $parent = Department::query()->whereKey($departmentId)->value('parent_id');
+            if ($parent !== null) {
+                $subId = $departmentId;
+                $departmentId = (int) $parent;
+            }
+        } elseif ($subId !== null) {
+            $parent = Department::query()->whereKey($subId)->value('parent_id');
+            $departmentId = $parent !== null ? (int) $parent : null;
+        }
+
+        if ($subId !== null && $departmentId !== null && (int) Department::query()->whereKey($subId)->value('parent_id') !== $departmentId) {
+            $subId = null;
+        }
+
+        $assignment['department_id'] = $departmentId;
+        $assignment['subdepartment_id'] = $subId;
+
+        return $assignment;
+    }
+
+    /**
+     * Fecha de ingreso; si no se indica, hoy en la zona de la organización.
+     */
+    private function startsOn(mixed $date): string
+    {
+        if (filled($date)) {
+            return CarbonImmutable::parse((string) $date)->toDateString();
+        }
+        $timezone = $this->current->get()?->timezone ?? config('app.timezone', 'UTC');
+
+        return CarbonImmutable::now($timezone)->toDateString();
+    }
+
     public function currentEmployment(Employee $employee): ?Employment
     {
         return $employee->employments()
@@ -283,7 +398,7 @@ final class WorkforceService
         /** @var Employment $new */
         $new = $employee->employments()->create([
             'organization_id' => $organizationId,
-            'legal_entity_id' => $employment['legal_entity_id'] ?? null,
+            'legal_entity_id' => $employment['legal_entity_id'] ?? $this->soleLegalEntity($organizationId),
             'starts_on' => $employment['starts_on'],
             'seniority_starts_on' => $employment['seniority_starts_on'] ?? $employment['starts_on'],
             'contract_type' => $employment['contract_type'] ?? 'indefinite',
@@ -299,5 +414,14 @@ final class WorkforceService
         ]);
 
         return $new;
+    }
+
+    /** Razón social por defecto: la única activa de la organización, si sólo hay una. */
+    private function soleLegalEntity(int $organizationId): ?int
+    {
+        $ids = LegalEntity::query()->withoutGlobalScopes()->where('organization_id', $organizationId)
+            ->where('active', true)->whereNull('deleted_at')->limit(2)->pluck('id');
+
+        return $ids->count() === 1 ? (int) $ids->first() : null;
     }
 }

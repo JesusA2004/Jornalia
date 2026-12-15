@@ -9,6 +9,7 @@ use App\Models\PolicyDocument;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -212,7 +213,16 @@ class PolicyDocumentController extends AdminController
      */
     private function validated(Request $request, ?PolicyDocument $doc): array
     {
-        $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
+        $code = strtoupper(trim((string) $request->input('code')));
+        if ($code === '' && $doc === null && filled($request->input('title'))) {
+            // Clave generada del título («Reglamento interior» → REGLAMENTO_INTERIOR), única en la organización.
+            $base = Str::of(Str::ascii((string) $request->input('title')))->upper()->replaceMatches('/[^A-Z0-9]+/', '_')->trim('_')->substr(0, 34)->toString() ?: 'DOCUMENTO';
+            $code = $base;
+            for ($n = 2; PolicyDocument::query()->withTrashed()->where('code', $code)->exists(); $n++) {
+                $code = $base.'_'.$n;
+            }
+        }
+        $request->merge(['code' => $code !== '' ? $code : ($doc?->code ?? '')]);
 
         return $request->validate([
             'code' => ['required', 'string', 'max:40', 'regex:/^[A-Z0-9_-]+$/'],

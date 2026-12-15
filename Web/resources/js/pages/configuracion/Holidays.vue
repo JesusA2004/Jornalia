@@ -778,18 +778,6 @@ const help = [
                     />
                 </FormField>
                 <FormField
-                    label="Anotación"
-                    :error="form.errors.notes"
-                    hint="Opcional"
-                    v-slot="{ id }"
-                >
-                    <Input
-                        :id="id"
-                        v-model="form.notes"
-                        placeholder="Visible en Calendario"
-                    />
-                </FormField>
-                <FormField
                     v-if="adjusting || form.kind === 'official'"
                     label="Motivo del cambio"
                     :error="form.errors.change_reason"

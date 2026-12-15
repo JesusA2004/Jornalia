@@ -589,21 +589,7 @@ const help = [
                 class="grid flex-1 content-start gap-5 overflow-y-auto p-5"
                 @submit.prevent="submit"
             >
-                <div class="grid gap-5 sm:grid-cols-[10rem_minmax(0,1fr)_7rem]">
-                    <FormField
-                        label="Clave"
-                        :error="form.errors.code"
-                        required
-                        v-slot="{ id }"
-                    >
-                        <Input
-                            :id="id"
-                            v-model="form.code"
-                            class="font-mono uppercase"
-                            placeholder="AVISO_REGISTRO"
-                            :disabled="!!editing"
-                        />
-                    </FormField>
+                <div class="grid gap-5 sm:grid-cols-[minmax(0,1fr)_7rem]">
                     <FormField
                         label="Título"
                         :error="form.errors.title"

@@ -39,7 +39,7 @@ class StoreEmployeeRequest extends FormRequest
         $sensitive = $this->user()?->can('employees.view_sensitive') ?? false;
 
         return [
-            'employee_number' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', $this->uniqueInOrg('employees', 'employee_number')],
+            'employee_number' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', $this->uniqueInOrg('employees', 'employee_number')],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'second_last_name' => ['nullable', 'string', 'max:100'],
@@ -50,10 +50,10 @@ class StoreEmployeeRequest extends FormRequest
             'rfc' => [$sensitive ? 'nullable' : 'prohibited', 'string', 'regex:'.self::RFC],
             'nss' => [$sensitive ? 'nullable' : 'prohibited', 'string', 'regex:/^\d{11}$/'],
 
-            'starts_on' => ['required', 'date', 'after:1950-01-01'],
+            'starts_on' => ['nullable', 'date', 'after:1950-01-01'],
             'seniority_starts_on' => ['nullable', 'date', 'before_or_equal:starts_on'],
-            'contract_type' => ['required', Rule::enum(ContractType::class)],
-            'work_modality' => ['required', Rule::enum(WorkModality::class)],
+            'contract_type' => ['nullable', Rule::enum(ContractType::class)],
+            'work_modality' => ['nullable', Rule::enum(WorkModality::class)],
             'legal_entity_id' => ['nullable', 'integer', $this->existsInOrg('legal_entities')],
 
             ...$this->assignmentRules(branchRequired: true),

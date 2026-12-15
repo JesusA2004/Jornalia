@@ -2,17 +2,17 @@
 import type { LucideIcon } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 
 /**
- * Hoja lateral con formulario: encabezado, cuerpo desplazable y pie fijo.
+ * Ventana centrada con formulario: encabezado, cuerpo desplazable y pie fijo.
  */
 withDefaults(
     defineProps<{
@@ -37,14 +37,16 @@ const emit = defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-    <Sheet v-model:open="open">
-        <SheetContent class="w-full gap-0 p-0 sm:max-w-xl">
+    <Dialog v-model:open="open">
+        <DialogContent
+            class="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        >
             <form
-                class="flex h-full min-h-0 flex-col"
+                class="flex min-h-0 flex-1 flex-col"
                 novalidate
                 @submit.prevent="emit('submit')"
             >
-                <SheetHeader class="border-b px-6 py-5">
+                <DialogHeader class="border-b px-6 py-5">
                     <div class="flex items-center gap-3 pr-6">
                         <span
                             v-if="icon"
@@ -62,15 +64,15 @@ const emit = defineEmits<{ submit: [] }>();
                             />
                         </span>
                         <div class="min-w-0">
-                            <SheetTitle class="font-display text-lg">{{
+                            <DialogTitle class="font-display text-lg">{{
                                 title
-                            }}</SheetTitle>
-                            <SheetDescription v-if="description">{{
+                            }}</DialogTitle>
+                            <DialogDescription v-if="description">{{
                                 description
-                            }}</SheetDescription>
+                            }}</DialogDescription>
                         </div>
                     </div>
-                </SheetHeader>
+                </DialogHeader>
 
                 <div class="min-h-0 flex-1 overflow-y-auto px-6 py-6">
                     <div class="grid gap-5">
@@ -78,8 +80,8 @@ const emit = defineEmits<{ submit: [] }>();
                     </div>
                 </div>
 
-                <SheetFooter
-                    class="flex-row justify-end gap-2 border-t bg-surface-2 px-6 py-4"
+                <DialogFooter
+                    class="flex-row justify-end gap-2 border-t bg-surface-2 px-6 py-4 sm:justify-end"
                 >
                     <Button type="button" variant="ghost" @click="open = false"
                         >Cancelar</Button
@@ -92,8 +94,8 @@ const emit = defineEmits<{ submit: [] }>();
                         <Spinner v-if="processing" />
                         {{ submitLabel }}
                     </Button>
-                </SheetFooter>
+                </DialogFooter>
             </form>
-        </SheetContent>
-    </Sheet>
+        </DialogContent>
+    </Dialog>
 </template>

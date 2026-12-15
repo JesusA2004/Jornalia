@@ -5,7 +5,6 @@ import { computed, reactive, watch } from 'vue';
 import EmploymentController from '@/actions/App/Http/Controllers/Web/Admin/EmploymentController';
 import DatePicker from '@/components/app/DatePicker.vue';
 import FormField from '@/components/app/FormField.vue';
-import SelectField from '@/components/app/SelectField.vue';
 import { todayIso } from '../lib';
 import type {
     Assignment,
@@ -24,12 +23,10 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { default: false });
 
+// Contrato, modalidad y razón social los asigna el servidor; el resto de la
+// asignación (departamento, puesto…) se conserva de la última relación.
 const form = useForm({
     starts_on: todayIso() as string | null,
-    seniority_starts_on: null as string | null,
-    contract_type: 'indefinite' as string | null,
-    work_modality: 'onsite' as string | null,
-    legal_entity_id: null as string | null,
 });
 
 const assignment = reactive<AssignmentModel>({
@@ -118,73 +115,14 @@ function submit(): void {
                     :invalid="invalid"
                 />
             </FormField>
-            <FormField
-                label="Antigüedad desde"
-                :error="errors.seniority_starts_on"
-                hint="Opcional"
-                v-slot="{ id, invalid }"
-            >
-                <DatePicker
-                    :id="id"
-                    v-model="form.seniority_starts_on"
-                    :max="form.starts_on ?? undefined"
-                    placeholder="Igual al reingreso"
-                    dropdowns
-                    clearable
-                    :invalid="invalid"
-                />
-            </FormField>
-            <FormField
-                label="Tipo de contrato"
-                :error="errors.contract_type"
-                required
-                v-slot="{ id, invalid }"
-            >
-                <SelectField
-                    :id="id"
-                    v-model="form.contract_type"
-                    :options="options.contract_types"
-                    :invalid="invalid"
-                />
-            </FormField>
-            <FormField
-                label="Modalidad"
-                :error="errors.work_modality"
-                required
-                v-slot="{ id, invalid }"
-            >
-                <SelectField
-                    :id="id"
-                    v-model="form.work_modality"
-                    :options="options.work_modalities"
-                    :invalid="invalid"
-                />
-            </FormField>
-            <FormField
-                v-if="options.legal_entities.length"
-                label="Razón social"
-                :error="errors.legal_entity_id"
-                class="sm:col-span-2"
-                v-slot="{ id, invalid }"
-            >
-                <SelectField
-                    :id="id"
-                    v-model="form.legal_entity_id"
-                    :options="options.legal_entities"
-                    placeholder="Selecciona el patrón"
-                    :invalid="invalid"
-                    clearable
-                />
-            </FormField>
         </div>
 
-        <div class="rounded-xl border bg-surface-2 p-4">
-            <AssignmentFields
-                v-model="assignment"
-                :options="options"
-                :errors="errors"
-                branch-required
-            />
-        </div>
+        <AssignmentFields
+            v-model="assignment"
+            :options="options"
+            :errors="errors"
+            :only="['branch_id', 'schedule_id', 'supervisor_employee_id']"
+            branch-required
+        />
     </FormSheet>
 </template>

@@ -107,7 +107,6 @@ export type EmployeeFormOptions = {
 
 export type EmployeeCreateProps = {
     options: EmployeeFormOptions;
-    suggested_number: string;
     can: { sensitive: boolean };
 };
 

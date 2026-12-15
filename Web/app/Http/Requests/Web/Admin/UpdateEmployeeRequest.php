@@ -37,7 +37,7 @@ class UpdateEmployeeRequest extends FormRequest
         $sensitive = $this->user()?->can('employees.view_sensitive') ?? false;
 
         return [
-            'employee_number' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', $this->uniqueInOrg('employees', 'employee_number', $employee->id)],
+            'employee_number' => ['sometimes', 'required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', $this->uniqueInOrg('employees', 'employee_number', $employee->id)],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'second_last_name' => ['nullable', 'string', 'max:100'],

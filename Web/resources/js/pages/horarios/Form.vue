@@ -27,7 +27,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -93,7 +92,6 @@ const initialSegments: SegmentDraft[] = props.schedule
 
 const form = useForm({
     name: props.schedule?.name ?? '',
-    code: props.schedule?.code ?? '',
     type: props.schedule?.type ?? 'fixed',
     shift_kind: (props.schedule?.shift_kind ?? 'day') as ShiftKind,
     cycle_length_days: props.schedule?.cycle_length_days ?? 7,
@@ -101,7 +99,6 @@ const form = useForm({
         props.schedule?.cycle_anchor_date ?? (null as string | null),
     tolerance_minutes: props.schedule?.tolerance_minutes ?? 10,
     flex_minutes: props.schedule?.flex_minutes ?? 0,
-    description: props.schedule?.description ?? '',
     active: props.schedule?.active ?? true,
     applies_from: null as string | null,
     segments: initialSegments,
@@ -306,7 +303,6 @@ function submit(): void {
 
     form.transform((data) => ({
         ...data,
-        code: data.code.toUpperCase(),
         cycle_anchor_date:
             data.cycle_length_days === 7
                 ? data.cycle_anchor_date || null
@@ -341,9 +337,7 @@ function setShiftKind(value: unknown): void {
             <div class="min-w-0 space-y-6">
                 <!-- 1. Datos -->
                 <SectionCard title="Datos" :icon="Clock3" divided>
-                    <div
-                        class="grid gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-                    >
+                    <div class="grid gap-5 sm:max-w-md">
                         <FormField
                             label="Nombre"
                             :error="form.errors.name"
@@ -358,37 +352,6 @@ function setShiftKind(value: unknown): void {
                                 :aria-invalid="
                                     form.errors.name ? true : undefined
                                 "
-                            />
-                        </FormField>
-                        <FormField
-                            label="Clave"
-                            :error="form.errors.code"
-                            required
-                            v-slot="{ id, describedBy }"
-                        >
-                            <Input
-                                :id="id"
-                                v-model="form.code"
-                                class="font-mono uppercase"
-                                placeholder="MAT-LV"
-                                :aria-describedby="describedBy"
-                                :aria-invalid="
-                                    form.errors.code ? true : undefined
-                                "
-                            />
-                        </FormField>
-                        <FormField
-                            label="Notas"
-                            hint="Opcional"
-                            :error="form.errors.description"
-                            class="sm:col-span-2"
-                            v-slot="{ id }"
-                        >
-                            <Textarea
-                                :id="id"
-                                v-model="form.description"
-                                rows="2"
-                                placeholder="Uso interno"
                             />
                         </FormField>
                     </div>

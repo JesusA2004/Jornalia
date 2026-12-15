@@ -357,7 +357,6 @@ function submit(): void {
                             <FormField
                                 label="Hora"
                                 :error="form.errors.scheduled_time"
-                                :hint="timezone"
                                 v-slot="{ id }"
                             >
                                 <TimeField
@@ -381,9 +380,7 @@ function submit(): void {
                                 <BellRing class="icon-xs" aria-hidden="true" />
                                 Pantalla de bloqueo
                             </p>
-                            <p class="mt-1 text-sm font-semibold">
-                                Mr. Clock
-                            </p>
+                            <p class="mt-1 text-sm font-semibold">Mr. Clock</p>
                             <p class="text-sm">Tienes un comunicado nuevo.</p>
                         </div>
                         <div class="rounded-2xl bg-card p-3 shadow-elev-1">

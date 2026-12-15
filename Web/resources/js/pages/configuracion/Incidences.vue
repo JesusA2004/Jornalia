@@ -455,6 +455,7 @@ const help: HelpStep[] = [
                     label="El colaborador puede solicitarla"
                 />
                 <FormField
+                    v-if="people.configured"
                     label="Código en la API"
                     hint="Opcional"
                     :error="form.errors.external_code"

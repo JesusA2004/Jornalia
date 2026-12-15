@@ -136,3 +136,12 @@ it('muestra políticas de conservación, notificaciones e integraciones con los 
             ->where('rectifications.business_days', 3)
             ->has('integrations.people_configured'));
 });
+
+it('genera la clave del documento a partir del título', function () {
+    $payload = ['title' => 'Reglamento interior', 'version' => '1.0', 'body_markdown' => 'Texto.', 'requires_acknowledgement' => true];
+
+    $this->actingAs($this->admin)->post('/configuracion/documentos', $payload)->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post('/configuracion/documentos', $payload)->assertSessionHasNoErrors();
+
+    expect(PolicyDocument::query()->where('code', 'like', 'REGLAMENTO%')->pluck('code')->sort()->values()->all())->toBe(['REGLAMENTO_INTERIOR', 'REGLAMENTO_INTERIOR_2']);
+});

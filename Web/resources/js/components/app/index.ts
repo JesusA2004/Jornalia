@@ -19,6 +19,7 @@ export { default as HelpSheet } from './HelpSheet.vue';
 export { default as KeyValueGrid } from './KeyValueGrid.vue';
 export { default as KpiTile } from './KpiTile.vue';
 export { default as MinutesDisplay } from './MinutesDisplay.vue';
+export { default as OptionalSection } from './OptionalSection.vue';
 export { default as PageHeader } from './PageHeader.vue';
 export { default as SearchInput } from './SearchInput.vue';
 export { default as SectionCard } from './SectionCard.vue';

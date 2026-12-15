@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\EmploymentAssignment;
+use App\Models\LegalEntity;
 use App\Models\Position;
+use App\Models\WorkCenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\BuildsWorkforce;
@@ -80,6 +83,49 @@ it('da de alta un colaborador con relación laboral y asignación', function () 
     $employee = Employee::query()->where('employee_number', 'A0001')->firstOrFail();
     expect($employee->employments()->count())->toBe(1)
         ->and($employee->assignmentOn('2026-11-05')?->branch_id)->toBe($branch->id);
+});
+
+it('da de alta sólo con nombre, apellido y sucursal; el servidor completa lo demás', function () {
+    $org = $this->organization();
+    $admin = $this->userIn($org, 'Recursos Humanos', allBranches: true);
+    $center = WorkCenter::query()->create(['code' => 'WC-CENTRO', 'name' => 'Centro', 'timezone' => 'America/Mexico_City']);
+    $branch = Branch::query()->create(['code' => 'CENTRO', 'name' => 'Centro', 'work_center_id' => $center->id]);
+    Employee::query()->create(['employee_number' => '00041', 'first_name' => 'Ya', 'last_name' => 'Existe', 'status' => 'active']);
+
+    $this->actingAs($admin)->post('/colaboradores', [
+        'first_name' => 'Lucía',
+        'last_name' => 'Hernández',
+        'branch_id' => $branch->id,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $employee = Employee::query()->where('first_name', 'Lucía')->firstOrFail();
+    $employment = $employee->employments()->firstOrFail();
+    $assignment = $employment->assignments()->firstOrFail();
+
+    expect($employee->employee_number)->toBe('00042')
+        ->and($employment->contract_type->value)->toBe('indefinite')
+        ->and($employment->work_modality->value)->toBe('onsite')
+        ->and($employment->starts_on->toDateString())->toBe(CarbonImmutable::now($org->timezone ?? config('app.timezone'))->toDateString())
+        ->and($assignment->branch_id)->toBe($branch->id)
+        ->and($assignment->work_center_id)->toBe($center->id);
+});
+
+it('un solo campo «Departamento» guarda departamento y subdepartamento', function () {
+    $org = $this->organization();
+    $admin = $this->userIn($org, 'Recursos Humanos', allBranches: true);
+    $branch = Branch::query()->create(['code' => 'CENTRO', 'name' => 'Centro']);
+    $ventas = Department::query()->create(['code' => 'VENTAS', 'name' => 'Ventas']);
+    $mostrador = Department::query()->create(['code' => 'MOSTRADOR', 'name' => 'Mostrador', 'parent_id' => $ventas->id]);
+    $legal = LegalEntity::query()->create(['legal_name' => 'Empresa SA de CV', 'rfc' => 'EMP010101AAA', 'active' => true]);
+
+    $this->actingAs($admin)->post('/colaboradores', hirePayload($branch, ['department_id' => $mostrador->id]))
+        ->assertSessionHasNoErrors();
+
+    $employment = Employee::query()->where('employee_number', 'A0001')->firstOrFail()->employments()->firstOrFail();
+    $assignment = $employment->assignments()->firstOrFail();
+    expect($assignment->department_id)->toBe($ventas->id)
+        ->and($assignment->subdepartment_id)->toBe($mostrador->id)
+        ->and($employment->legal_entity_id)->toBe($legal->id);
 });
 
 it('rechaza número de empleado duplicado y protege identificadores oficiales', function () {
