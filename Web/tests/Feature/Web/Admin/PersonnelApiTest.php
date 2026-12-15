@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Integrations\People\HttpPeopleSource;
+use App\Domain\Integrations\People\OutboundUrlGuard;
 use App\Domain\Integrations\People\PeopleSynchronizer;
 use App\Domain\Vacations\VacationService;
 use App\Models\AuditLog;
@@ -25,7 +26,12 @@ uses(BuildsWorkforce::class);
 beforeEach(function () {
     $this->withoutVite();
     $this->seedLegal();
-    config(['services.people.url' => null, 'services.people.token' => null]);
+    config(['services.people.url' => null, 'services.people.token' => null, 'services.people.allow_private_network' => false]);
+    // DNS simulado: los dominios de prueba resuelven a una IP pública; «interno.test» a la red privada.
+    app()->instance(OutboundUrlGuard::class, new OutboundUrlGuard(fn (string $host) => match ($host) {
+        'interno.test' => ['10.0.0.5'],
+        default => ['93.184.216.34'],
+    }));
     $this->org = $this->organization('Empresa API');
     $this->admin = $this->userIn($this->org, 'Administrador RH', allBranches: true);
 });
@@ -173,4 +179,31 @@ it('da de alta con antigüedad reconocida y rechaza días inválidos', function 
         ->and($employment->seniority_starts_on->toDateString())->toBe('2020-06-01')
         ->and((int) VacationAdjustment::query()->where('employment_id', $employment->id)->sum('days'))->toBe(-4)
         ->and(Employee::query()->where('employee_number', '9002')->exists())->toBeFalse();
+});
+
+it('no guarda ni consulta una URL que apunte a localhost, red privada o metadatos', function () {
+    foreach (['http://127.0.0.1/api', 'http://169.254.169.254/latest', 'http://[::1]/api', 'http://interno.test/api', 'http://100.64.0.1/api', 'ftp://personal.empresa.test'] as $url) {
+        $this->actingAs($this->admin)->put('/integraciones/api-personal', ['base_url' => $url, 'token' => 't', 'is_active' => true])
+            ->assertSessionHasErrors('base_url');
+    }
+    expect(PersonnelApiConnection::query()->count())->toBe(0);
+
+    // Aunque llegue a guardarse (p. ej. el DNS cambió después), la prueba no sale hacia la red interna.
+    PersonnelApiConnection::query()->create(['base_url' => 'http://interno.test/api', 'token' => 'tok', 'is_active' => true]);
+    Http::fake();
+    $this->actingAs($this->admin)->post('/integraciones/api-personal/probar')->assertRedirect();
+    Http::assertNothingSent();
+    expect(PersonnelApiConnection::query()->firstOrFail()->last_test_ok)->toBeFalse();
+});
+
+it('no sigue redirecciones de la API capturada y permite la red privada sólo si se configura', function () {
+    PersonnelApiConnection::query()->create(['base_url' => 'https://personal.empresa.test/api', 'token' => 'tok', 'is_active' => true]);
+    Http::fake(['*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/'])]);
+    $this->actingAs($this->admin)->post('/integraciones/api-personal/probar');
+    Http::assertSentCount(1);
+    expect(PersonnelApiConnection::query()->firstOrFail()->last_test_ok)->toBeFalse();
+
+    config(['services.people.allow_private_network' => true]);
+    $this->actingAs($this->admin)->put('/integraciones/api-personal', ['base_url' => 'http://interno.test/api', 'token' => 't', 'is_active' => true])
+        ->assertSessionHasNoErrors();
 });

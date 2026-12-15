@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Admin;
 
 use App\Domain\Integrations\People\PeopleIncidenceReceiver;
 use App\Domain\Integrations\People\PeopleIncidenceSource;
+use App\Domain\Integrations\People\PeopleSourceException;
 use App\Domain\Integrations\People\PeopleStructureSource;
 use App\Domain\Integrations\People\PeopleStructureSynchronizer;
 use App\Domain\Integrations\People\PersonnelApiConfig;
@@ -11,6 +12,7 @@ use App\Models\IntegrationRun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -77,6 +79,12 @@ class IntegrationController extends AdminController
             'token' => [$hasToken ? 'nullable' : 'required', 'string', 'max:2000'],
             'is_active' => ['required', 'boolean'],
         ], [], ['base_url' => 'URL base', 'token' => 'token', 'is_active' => 'activa']);
+
+        try {
+            $config->assertAllowedUrl($data['base_url']);
+        } catch (PeopleSourceException $e) {
+            throw ValidationException::withMessages(['base_url' => $e->getMessage()]);
+        }
 
         $config->save($this->actor($request), $data['base_url'], $data['token'] ?? null, (bool) $data['is_active']);
         $this->toast('API de personal guardada.');

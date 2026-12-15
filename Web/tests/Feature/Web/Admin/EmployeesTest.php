@@ -8,6 +8,7 @@ use App\Models\LegalEntity;
 use App\Models\Position;
 use App\Models\WorkCenter;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\BuildsWorkforce;
 
@@ -281,4 +282,58 @@ it('RH crea la cuenta del colaborador sin administrar usuarios y sólo con rol C
     $this->actingAs($hr)->post("/colaboradores/{$employee->id}/cuenta", ['no_email' => true, 'mode' => 'password'])
         ->assertSessionHasNoErrors()->assertSessionHas('temporary_password');
     expect($employee->fresh()->user?->getRoleNames()->all())->toBe(['Colaborador']);
+});
+
+it('el expediente muestra el usuario de acceso de la cuenta vinculada', function () {
+    $org = $this->organization();
+    $admin = $this->userIn($org, 'Administrador de empresa', allBranches: true);
+    $employee = $this->employee($org);
+    $employee->user->forceFill(['username' => 'Ana Prueba'])->save();
+
+    $this->actingAs($admin)->get("/colaboradores/{$employee->id}")->assertOk()
+        ->assertInertia(fn ($page) => $page->where('account.username', 'Ana Prueba'));
+});
+
+it('sin administrar usuarios no se restablece ni desvincula una cuenta con más que el rol Colaborador', function () {
+    $org = $this->organization();
+    $hr = $this->userIn($org, 'Recursos Humanos', allBranches: true);
+    $other = $this->organization('Otra empresa');
+    $privileged = $this->userIn($other, 'Recursos Humanos', allBranches: true);
+    $privileged->organizations()->attach($org->id, ['status' => 'active', 'access_all_branches' => false]);
+    $privileged->forceFill(['email' => null])->save();
+    $this->actingInOrganization($org);
+    $target = $this->employee($org, $privileged);
+    $plain = $this->employee($org);
+    $plain->user->forceFill(['email' => null])->save();
+    $before = $privileged->fresh()->password;
+
+    $this->actingAs($hr)->post("/colaboradores/{$target->id}/cuenta/restablecer")->assertForbidden();
+    $this->actingAs($hr)->post("/colaboradores/{$target->id}/cuenta/desvincular")->assertForbidden();
+    expect($privileged->fresh()->password)->toBe($before)
+        ->and($target->fresh()->user_id)->toBe($privileged->id);
+
+    // La cuenta de un colaborador sin otros roles sí.
+    $this->actingAs($hr)->post("/colaboradores/{$plain->id}/cuenta/restablecer")->assertSessionHas('temporary_password');
+});
+
+it('el alta sin fecha de ingreso usa hoy y reintenta si el número automático se ocupa', function () {
+    $org = $this->organization();
+    $admin = $this->userIn($org, 'Administrador de empresa', allBranches: true);
+    $branch = Branch::query()->create(['code' => 'CENTRO', 'name' => 'Centro']);
+
+    // Simula otra alta simultánea que toma el mismo número justo antes de guardar.
+    $collided = false;
+    Employee::creating(function (Employee $e) use (&$collided, $org) {
+        if (! $collided) {
+            $collided = true;
+            DB::table('employees')->insert(['organization_id' => $org->id, 'employee_number' => $e->employee_number, 'first_name' => 'Otra', 'last_name' => 'Alta', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        }
+    });
+
+    $this->actingAs($admin)->post('/colaboradores', hirePayload($branch, ['employee_number' => null, 'starts_on' => null, 'email' => null]))
+        ->assertSessionHasNoErrors();
+
+    $employee = Employee::query()->where('first_name', 'Lucía')->firstOrFail();
+    expect($collided)->toBeTrue()
+        ->and($employee->employments()->firstOrFail()->starts_on->toDateString())->toBe(CarbonImmutable::now($org->timezone ?? 'UTC')->toDateString());
 });

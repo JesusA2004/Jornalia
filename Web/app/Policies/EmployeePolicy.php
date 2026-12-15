@@ -3,9 +3,11 @@
 namespace App\Policies;
 
 use App\Domain\Security\AccessScope;
+use App\Domain\Security\PermissionCatalog;
 use App\Models\Employee;
 use App\Models\User;
 use App\Policies\Concerns\ChecksOrganization;
+use Illuminate\Support\Facades\DB;
 
 class EmployeePolicy
 {
@@ -59,7 +61,31 @@ class EmployeePolicy
     {
         // Crear la cuenta del colaborador (rol «Colaborador», sin permisos) no es administrar
         // usuarios: basta con poder editar expedientes. Otros roles sólo los otorga `users.roles`.
-        return $this->view($user, $employee) && $user->can('employees.update');
+        if (! $this->view($user, $employee) || ! $user->can('employees.update')) {
+            return false;
+        }
+
+        // Restablecer o desvincular la cuenta de alguien con más que «Colaborador» (en
+        // cualquier organización) sí es administrar usuarios: evita tomar cuentas privilegiadas.
+        return $employee->user_id === null
+            || $user->can('users.manage')
+            || ! self::isPrivilegedAccount((int) $employee->user_id);
+    }
+
+    /**
+     * ¿La cuenta es superadministrador, tiene permisos directos o algún rol distinto de «Colaborador»?
+     */
+    public static function isPrivilegedAccount(int $userId): bool
+    {
+        $morph = (new User)->getMorphClass();
+
+        return User::query()->whereKey($userId)->where('is_super_admin', true)->exists()
+            || DB::table('model_has_permissions')->where('model_type', $morph)->where('model_id', $userId)->exists()
+            || DB::table('model_has_roles')
+                ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                ->where('model_has_roles.model_type', $morph)->where('model_has_roles.model_id', $userId)
+                ->where('roles.name', '!=', PermissionCatalog::ROLE_EMPLOYEE)
+                ->exists();
     }
 
     public function manageSchedule(User $user, Employee $employee): bool

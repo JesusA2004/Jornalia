@@ -39,6 +39,8 @@ return [
     'people' => [
         'url' => env('PEOPLE_API_URL'),
         'token' => env('PEOPLE_API_TOKEN'),
+        // La URL capturada en la web no puede apuntar a localhost ni a redes internas salvo que se active.
+        'allow_private_network' => (bool) env('PEOPLE_API_ALLOW_PRIVATE_NETWORK', false),
     ],
 
 ];

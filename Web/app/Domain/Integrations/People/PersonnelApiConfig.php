@@ -7,6 +7,7 @@ use App\Models\PersonnelApiConnection;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -35,6 +36,7 @@ final class PersonnelApiConfig
     public function __construct(
         private readonly CurrentOrganization $current,
         private readonly AuditLogger $audit,
+        private readonly OutboundUrlGuard $guard,
     ) {}
 
     public function connection(): ?PersonnelApiConnection
@@ -49,21 +51,57 @@ final class PersonnelApiConfig
     }
 
     /**
-     * @return array{url:string, token:string}|null
+     * `guarded`: la URL la capturó un usuario (no el .env) y pasa por la protección SSRF.
+     *
+     * @return array{url:string, token:string, guarded:bool}|null
      */
     public function credentials(): ?array
     {
         $connection = $this->connection();
         if ($connection !== null) {
             return $connection->is_active && filled($connection->base_url) && filled($connection->token)
-                ? ['url' => rtrim($connection->base_url, '/'), 'token' => (string) $connection->token]
+                ? ['url' => rtrim($connection->base_url, '/'), 'token' => (string) $connection->token, 'guarded' => true]
                 : null;
         }
 
         $url = config('services.people.url');
         $token = config('services.people.token');
 
-        return filled($url) && filled($token) ? ['url' => rtrim((string) $url, '/'), 'token' => (string) $token] : null;
+        return filled($url) && filled($token) ? ['url' => rtrim((string) $url, '/'), 'token' => (string) $token, 'guarded' => false] : null;
+    }
+
+    /**
+     * URL capturada por el usuario: sin redirecciones y con la IP validada fijada.
+     *
+     * @param  array{url:string, token:string, guarded:bool}  $credentials
+     *
+     * @throws PeopleSourceException
+     */
+    private function client(array $credentials, int $timeout): PendingRequest
+    {
+        $request = Http::withToken($credentials['token'])->acceptJson()->timeout($timeout);
+        if (! $credentials['guarded']) {
+            return $request;
+        }
+
+        $pinned = $this->guard->check($credentials['url']);
+        $request = $request->withoutRedirecting();
+        if ($pinned !== null) {
+            $ip = str_contains($pinned['ip'], ':') ? '['.$pinned['ip'].']' : $pinned['ip'];
+            $request = $request->withOptions(['curl' => [CURLOPT_RESOLVE => [$pinned['host'].':'.$pinned['port'].':'.$ip]]]);
+        }
+
+        return $request;
+    }
+
+    /**
+     * Valida la URL antes de guardarla (esquema y que no apunte a una red interna).
+     *
+     * @throws PeopleSourceException
+     */
+    public function assertAllowedUrl(string $url): void
+    {
+        $this->guard->check($url, requireResolvable: false);
     }
 
     public function isConfigured(): bool
@@ -81,8 +119,7 @@ final class PersonnelApiConfig
         $credentials = $this->credentials() ?? throw new PeopleSourceException('La API de personal no está configurada.');
 
         try {
-            return Http::withToken($credentials['token'])
-                ->acceptJson()->timeout($timeout)->retry(2, 500, throw: false)
+            return $this->client($credentials, $timeout)->retry(2, 500, throw: false)
                 ->get($credentials['url'].'/'.ltrim($resource, '/'), $query);
         } catch (ConnectionException $e) {
             throw new PeopleSourceException("No fue posible conectar con la API de personal ({$resource}).", previous: $e);
@@ -161,10 +198,12 @@ final class PersonnelApiConfig
             $result['message'] = 'Sin configurar o desactivada.';
         } else {
             try {
-                $response = Http::withToken($credentials['token'])->acceptJson()->timeout(8)
+                $response = $this->client($credentials, 8)
                     ->get($credentials['url'].'/employees', ['page' => 1]);
                 $data = $response->json('data');
-                if (! $response->successful()) {
+                if ($response->redirect()) {
+                    $result['message'] = 'La API respondió con una redirección: usa la URL final.';
+                } elseif (! $response->successful()) {
                     $result['message'] = 'La API respondió con estado '.$response->status().'.';
                 } elseif (! is_array($data)) {
                     $result['message'] = 'La respuesta no trae el arreglo «data».';
@@ -183,7 +222,11 @@ final class PersonnelApiConfig
                     ];
                 }
             } catch (Throwable $e) {
-                $result['message'] = $e instanceof ConnectionException ? 'No fue posible conectar (tiempo agotado o dirección inválida).' : 'Error al leer la respuesta.';
+                $result['message'] = match (true) {
+                    $e instanceof PeopleSourceException => $e->getMessage(),
+                    $e instanceof ConnectionException => 'No fue posible conectar (tiempo agotado o dirección inválida).',
+                    default => 'Error al leer la respuesta.',
+                };
             }
         }
 

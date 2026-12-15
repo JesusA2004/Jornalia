@@ -24,7 +24,7 @@ withDefaults(defineProps<Props>(), {
         <span
             v-if="showEmail"
             class="truncate text-xs text-muted-foreground in-data-[sidebar=sidebar]:text-sidebar-foreground/60"
-            >{{ user.email }}</span
+            >{{ user.email ?? user.username }}</span
         >
     </div>
 </template>

@@ -100,3 +100,15 @@ test('users cannot delete their own account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('quien entra con usuario puede actualizar su nombre sin capturar correo', function () {
+    $user = User::factory()->withOrganization()->create();
+    $user->forceFill(['email' => null, 'email_verified_at' => null, 'username' => 'Ana Prueba'])->save();
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Ana Prueba Ruiz', 'email' => ''])
+        ->assertSessionHasNoErrors();
+
+    expect($user->refresh()->name)->toBe('Ana Prueba Ruiz')
+        ->and($user->email)->toBeNull();
+});

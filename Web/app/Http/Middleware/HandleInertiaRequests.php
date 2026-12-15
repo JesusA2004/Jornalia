@@ -39,7 +39,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $user?->only(['id', 'name', 'email', 'email_verified_at']),
+                'user' => $user?->only(['id', 'name', 'username', 'email', 'email_verified_at']),
                 'organization' => $organization ? [
                     ...$organization->only(['id', 'name', 'timezone', 'brand_logo_path']),
                     'brand_logo_url' => $organization->brand_logo_path ? Storage::disk('public')->url($organization->brand_logo_path) : null,

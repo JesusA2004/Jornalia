@@ -69,7 +69,7 @@ class UserController extends AdminController
             ])
             ->when($filters['search'] ?? null, function ($q, $t) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $t).'%';
-                $q->where(fn ($w) => $w->where('users.name', 'like', $like)->orWhere('users.email', 'like', $like));
+                $q->where(fn ($w) => $w->where('users.name', 'like', $like)->orWhere('users.email', 'like', $like)->orWhere('users.username', 'like', $like));
             })
             ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('ou.status', $s))
             ->when($filters['role'] ?? null, fn ($q, $r) => $q->whereHas('roles', fn ($w) => $w->where('roles.organization_id', $org)->where('name', $r)))
@@ -244,7 +244,7 @@ class UserController extends AdminController
             'branch_ids' => $data['access_all_branches'] ? [] : self::sortedIds($data['branch_ids'] ?? []),
         ];
         // Bitácora con valor anterior y nuevo (PDF regla general 5).
-        $this->audit->log('user.access_updated', $user, 'Accesos actualizados: '.$user->email, [
+        $this->audit->log('user.access_updated', $user, 'Accesos actualizados: '.($user->email ?? $user->username), [
             'before' => $before, 'after' => $after,
             'roles_before' => $before['roles'], 'roles_after' => $after['roles'],
         ]);
@@ -296,7 +296,7 @@ class UserController extends AdminController
         }
 
         DB::table('organization_user')->where('organization_id', $org)->where('user_id', $user->id)->update(['status' => 'active', 'updated_at' => now()]);
-        $this->audit->log('user.restored', $user, 'Acceso reactivado en la organización: '.$user->email, ['before' => ['status' => 'inactive'], 'after' => ['status' => 'active']]);
+        $this->audit->log('user.restored', $user, 'Acceso reactivado en la organización: '.($user->email ?? $user->username), ['before' => ['status' => 'inactive'], 'after' => ['status' => 'active']]);
         $this->toast('Acceso reactivado.');
 
         return back();

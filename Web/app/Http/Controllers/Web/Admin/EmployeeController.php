@@ -197,7 +197,7 @@ class EmployeeController extends AdminController
         $today = CarbonImmutable::today();
 
         $employee->load([
-            'user:id,name,email,status,last_login_at,email_verified_at',
+            'user:id,name,username,email,status,last_login_at,email_verified_at',
             'employments' => fn ($q) => $q->orderByDesc('starts_on'),
             'employments.legalEntity' => fn ($q) => $q->withTrashed()->select('id', 'legal_name'),
             'employments.assignments' => fn ($q) => $q->orderByDesc('effective_from'),

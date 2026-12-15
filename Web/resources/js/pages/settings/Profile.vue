@@ -21,6 +21,8 @@ defineOptions({
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+// Quien entra con usuario («Nombre Apellido») puede no tener correo.
+const hasEmail = computed(() => Boolean(user.value.email));
 </script>
 
 <template>
@@ -41,7 +43,7 @@ const user = computed(() => page.props.auth.user);
             <div class="min-w-0">
                 <p class="truncate font-semibold">{{ user.name }}</p>
                 <p class="truncate text-sm text-muted-foreground">
-                    {{ user.email }}
+                    {{ user.email ?? user.username }}
                 </p>
             </div>
         </div>
@@ -73,15 +75,15 @@ const user = computed(() => page.props.auth.user);
             <FormField
                 label="Correo electrónico"
                 :error="errors.email"
-                required
+                :required="hasEmail"
                 v-slot="{ id, describedBy }"
             >
                 <Input
                     :id="id"
                     type="email"
                     name="email"
-                    :default-value="user.email"
-                    required
+                    :default-value="user.email ?? ''"
+                    :required="hasEmail"
                     autocomplete="username"
                     placeholder="nombre@empresa.com"
                     :aria-describedby="describedBy"

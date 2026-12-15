@@ -61,7 +61,7 @@ final class UserAccessService
         DB::table('organization_user')->where('organization_id', $organizationId)->where('user_id', $user->id)
             ->update(['status' => 'inactive', 'updated_at' => now()]);
         $user->tokens()->delete();
-        $this->audit->log('user.deactivated', $user, 'Acceso desactivado en la organización: '.$user->email, ['reason' => $reason, 'by' => $by?->id], $organizationId);
+        $this->audit->log('user.deactivated', $user, 'Acceso desactivado en la organización: '.($user->email ?? $user->username), ['reason' => $reason, 'by' => $by?->id], $organizationId);
     }
 
     /**
@@ -90,7 +90,7 @@ final class UserAccessService
         $value[(string) $user->id] = ['expires_on' => $expiresOn, 'granted_by' => $by->id, 'granted_at' => now()->toIso8601String(), 'revoked_at' => null];
         $setting->forceFill(['organization_id' => $organizationId, 'value' => $value, 'updated_by' => $by->id])->save();
 
-        $this->audit->log('user.authority_access_granted', $user, 'Acceso de autoridad laboral otorgado: '.$user->email, [
+        $this->audit->log('user.authority_access_granted', $user, 'Acceso de autoridad laboral otorgado: '.($user->email ?? $user->username), [
             'before' => $before, 'after' => $value[(string) $user->id],
         ], $organizationId);
     }
@@ -108,7 +108,7 @@ final class UserAccessService
             $setting->forceFill(['value' => $value, 'updated_by' => $by->id])->save();
         }
         $this->deactivate($user, $organizationId, $reason, $by);
-        $this->audit->log('user.authority_access_revoked', $user, 'Acceso de autoridad laboral revocado: '.$user->email, [
+        $this->audit->log('user.authority_access_revoked', $user, 'Acceso de autoridad laboral revocado: '.($user->email ?? $user->username), [
             'before' => $before, 'after' => $value[(string) $user->id] ?? null, 'reason' => $reason,
         ], $organizationId);
     }
@@ -251,7 +251,8 @@ final class UserAccessService
         if ($decision === 'deactivate') {
             $this->deactivate($subject, $review->organization_id, 'Revisión trimestral '.$review->period.($note ? ': '.$note : ''), $by);
         }
-        $this->audit->log('user_review.decided', $review, "Revisión {$review->period}: {$subject->email} → {$decision}", [
+        $subjectLogin = $subject->email ?? $subject->username;
+        $this->audit->log('user_review.decided', $review, "Revisión {$review->period}: {$subjectLogin} → {$decision}", [
             'user_id' => $subject->id, 'decision' => $decision, 'note' => $note,
         ], $review->organization_id);
     }

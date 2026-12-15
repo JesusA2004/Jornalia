@@ -16,6 +16,7 @@ use App\Models\Schedule;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,17 +50,40 @@ final class WorkforceService
     public function hire(User $by, array $person, array $employment, array $assignment): Employee
     {
         $startsOn = $this->startsOn($employment['starts_on'] ?? null);
-        $person['employee_number'] = filled($person['employee_number'] ?? null) ? $person['employee_number'] : $this->nextEmployeeNumber();
         $assignment = $this->completeAssignment($assignment);
         $this->assertScheduleLegal($assignment['schedule_id'] ?? null, $startsOn);
 
+        if (filled($person['employee_number'] ?? null)) {
+            return $this->createHired($by, $person, $employment, $assignment, $startsOn);
+        }
+
+        // Número automático: si otra alta simultánea toma el mismo, se calcula de nuevo.
+        for ($attempt = 1; ; $attempt++) {
+            $person['employee_number'] = $this->nextEmployeeNumber();
+            try {
+                return $this->createHired($by, $person, $employment, $assignment, $startsOn);
+            } catch (UniqueConstraintViolationException $e) {
+                if ($attempt >= 3) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $person
+     * @param  array<string, mixed>  $employment
+     * @param  array<string, mixed>  $assignment
+     */
+    private function createHired(User $by, array $person, array $employment, array $assignment, string $startsOn): Employee
+    {
         return DB::transaction(function () use ($by, $person, $employment, $assignment, $startsOn) {
             $employee = Employee::query()->create(Arr::only($person, [
                 'employee_number', 'first_name', 'last_name', 'second_last_name', 'email', 'phone',
                 'birth_date', 'curp', 'rfc', 'nss', 'external_source', 'external_id', 'external_synced_at',
             ]) + ['status' => EmployeeStatus::Active]);
 
-            $this->openEmployment($by, $employee, $employment + ['starts_on' => $startsOn], $assignment, 'Alta');
+            $this->openEmployment($by, $employee, ['starts_on' => $startsOn] + $employment, $assignment, 'Alta');
 
             $this->audit->log('employee.hired', $employee, 'Alta de colaborador: '.$employee->fullName(), [
                 'employee_number' => $employee->employee_number,
@@ -166,7 +190,7 @@ final class WorkforceService
         $this->assertScheduleLegal($assignment['schedule_id'] ?? null, $startsOn);
 
         return DB::transaction(function () use ($by, $employee, $employment, $assignment, $startsOn) {
-            $new = $this->openEmployment($by, $employee, $employment + ['starts_on' => $startsOn], $assignment, 'Reingreso');
+            $new = $this->openEmployment($by, $employee, ['starts_on' => $startsOn] + $employment, $assignment, 'Reingreso');
             $employee->forceFill(['status' => EmployeeStatus::Active])->save();
 
             if ($employee->user_id !== null) {

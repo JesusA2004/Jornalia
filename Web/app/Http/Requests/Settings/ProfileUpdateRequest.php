@@ -28,6 +28,13 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        $rules = $this->profileRules($this->user()->id);
+
+        // Quien entra con usuario («Nombre Apellido») puede seguir sin correo.
+        if ($this->user()->email === null) {
+            $rules['email'] = ['nullable', ...array_values(array_diff($rules['email'], ['required']))];
+        }
+
+        return $rules;
     }
 }
