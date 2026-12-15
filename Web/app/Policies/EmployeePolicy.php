@@ -57,7 +57,9 @@ class EmployeePolicy
 
     public function manageAccount(User $user, Employee $employee): bool
     {
-        return $this->view($user, $employee) && $user->can('employees.update') && $user->can('users.manage');
+        // Crear la cuenta del colaborador (rol «Colaborador», sin permisos) no es administrar
+        // usuarios: basta con poder editar expedientes. Otros roles sólo los otorga `users.roles`.
+        return $this->view($user, $employee) && $user->can('employees.update');
     }
 
     public function manageSchedule(User $user, Employee $employee): bool

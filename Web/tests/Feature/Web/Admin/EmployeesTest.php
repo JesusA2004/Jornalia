@@ -270,3 +270,15 @@ it('crea la cuenta sin correo con usuario «Nombre Apellido» y entra con él en
     $this->actingAs($admin)->post("/colaboradores/{$employee->id}/cuenta/restablecer")->assertSessionHas('temporary_password');
     expect(Hash::check(session('temporary_password'), $user->fresh()->password))->toBeTrue();
 });
+
+it('RH crea la cuenta del colaborador sin administrar usuarios y sólo con rol Colaborador', function () {
+    $org = $this->organization();
+    $hr = $this->userIn($org, 'Recursos Humanos', allBranches: true);
+    expect($hr->can('users.manage'))->toBeFalse();
+    $employee = $this->employee($org);
+    $employee->forceFill(['user_id' => null])->save();
+
+    $this->actingAs($hr)->post("/colaboradores/{$employee->id}/cuenta", ['no_email' => true, 'mode' => 'password'])
+        ->assertSessionHasNoErrors()->assertSessionHas('temporary_password');
+    expect($employee->fresh()->user?->getRoleNames()->all())->toBe(['Colaborador']);
+});
