@@ -156,6 +156,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-community/datetimepicker',
     'expo-font',
     './plugins/with-cmake-object-path-max',
+    [
+      'expo-build-properties',
+      {
+        android: {
+          // R8 (minificación en release) quitaba el constructor de
+          // WorkDatabase_Impl y la app cerraba al abrir. Se conservan las
+          // clases que WorkManager/Room crean por reflexión.
+          extraProguardRules: [
+            '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+            '-keep class androidx.work.impl.WorkDatabase_Impl { *; }',
+            '-keep class androidx.work.** { *; }',
+            '-keep class androidx.startup.** { *; }',
+            '-dontwarn androidx.work.**',
+          ].join('\n'),
+        },
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,
