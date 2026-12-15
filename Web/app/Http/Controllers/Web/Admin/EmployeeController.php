@@ -360,7 +360,9 @@ class EmployeeController extends AdminController
     {
         $enrollment = FaceEnrollment::query()->where('employee_id', $employee->id)->active()->latest('id')->first(['id', 'created_at']);
 
-        return ['enrolled' => $enrollment !== null, 'enrolled_at' => $enrollment?->created_at?->toIso8601String()];
+        $pending = FaceEnrollment::query()->where('employee_id', $employee->id)->where('status', FaceEnrollment::STATUS_PENDING)->exists();
+
+        return ['enrolled' => $enrollment !== null, 'enrolled_at' => $enrollment?->created_at?->toIso8601String(), 'pending_review' => $pending];
     }
 
     public function update(UpdateEmployeeRequest $request, Employee $employee): RedirectResponse

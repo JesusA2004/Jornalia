@@ -18,4 +18,8 @@ Route::prefix('colaboradores/{employee}/rostro')
         Route::post('/', [FaceEnrollmentController::class, 'store'])->name('store');
         Route::post('{enrollment}/revocar', [FaceEnrollmentController::class, 'revoke'])->whereNumber('enrollment')->name('revoke');
         Route::post('{enrollment}/cancelar', [FaceEnrollmentController::class, 'erase'])->whereNumber('enrollment')->name('erase');
+        // Revisión remota del registro enviado desde la app.
+        Route::get('{enrollment}/foto', [FaceEnrollmentController::class, 'photo'])->whereNumber('enrollment')->name('photo');
+        Route::post('{enrollment}/aprobar', [FaceEnrollmentController::class, 'approve'])->whereNumber('enrollment')->name('approve');
+        Route::post('{enrollment}/rechazar', [FaceEnrollmentController::class, 'reject'])->whereNumber('enrollment')->name('reject');
     });

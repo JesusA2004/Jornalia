@@ -76,6 +76,8 @@ const ICONS = {
   compare: { ios: 'arrow.left.arrow.right', android: 'compare_arrows' },
   inbox: { ios: 'tray', android: 'inbox' },
   shieldAlert: { ios: 'exclamationmark.shield', android: 'gpp_maybe' },
+  sun: { ios: 'sun.max', android: 'light_mode' },
+  glasses: { ios: 'eyeglasses', android: 'eyeglasses' },
 } as const satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;

@@ -128,7 +128,7 @@ final class FaceVerificationService
         }
         $enrollment = $this->activeEnrollment($employee);
         if ($enrollment === null) {
-            throw new AttendanceException('face_not_enrolled', 'No tienes un rostro registrado. Acude con Recursos Humanos.', 409);
+            throw new AttendanceException('face_not_enrolled', 'No tienes un rostro aprobado. Regístralo en Perfil.', 409);
         }
         if ($this->isLocked($employee)) {
             throw new AttendanceException('face_locked', 'Demasiados intentos fallidos. Intenta más tarde o usa otro método.', 429);

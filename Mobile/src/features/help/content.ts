@@ -22,7 +22,8 @@ export type HelpTopicKey =
   | 'convenio'
   | 'documentos'
   | 'avisos'
-  | 'comprobante';
+  | 'comprobante'
+  | 'rostro';
 
 /** Guía de uso: pasos breves y visuales por pantalla. Único lugar para explicaciones. */
 export const HELP: Record<HelpTopicKey, HelpTopic> = {
@@ -126,6 +127,16 @@ export const HELP: Record<HelpTopicKey, HelpTopic> = {
       { icon: 'sync', text: 'Se envían solos al volver la señal.' },
       { icon: 'cloudDone', text: 'Nube con palomita: ya está registrado.' },
       { icon: 'warning', text: '«Requiere revisión»: pide una corrección.' },
+    ],
+  },
+  rostro: {
+    title: 'Registrar tu rostro',
+    steps: [
+      { icon: 'sun', text: 'Busca buena luz y mira de frente.' },
+      { icon: 'glasses', text: 'Quítate lentes oscuros y gorra.' },
+      { icon: 'camera', text: 'La app toma varias fotos seguidas.' },
+      { icon: 'pending', text: 'RH lo revisa a distancia; te avisamos.' },
+      { icon: 'shield', text: 'Sólo se guarda un código cifrado de tu rostro.' },
     ],
   },
   perfil: {

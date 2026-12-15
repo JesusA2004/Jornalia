@@ -274,7 +274,11 @@ export type EmployeeShowProps = {
     account: EmployeeAccount | null;
     history: HistoryEntry[];
     /** Registro facial activo (sin plantilla). */
-    face: { enrolled: boolean; enrolled_at: string | null };
+    face: {
+        enrolled: boolean;
+        enrolled_at: string | null;
+        pending_review?: boolean;
+    };
     options: EmployeeFormOptions;
     can: {
         update: boolean;

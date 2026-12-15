@@ -8,6 +8,8 @@ import { Screen } from '@/components/ui/Screen';
 import { AppText, Button, Card, ListRow, SectionHeader } from '@/components/ui/primitives';
 import { API_URL, APP_VARIANT, APP_VERSION } from '@/config/env';
 import { useAuth, useSignedIn } from '@/features/auth/AuthProvider';
+import { enrollmentRow } from '@/features/face/faceEnroll';
+import { useFaceEnrollment } from '@/features/face/useFaceEnrollment';
 import { useFaceStatus } from '@/features/face/useFaceStatus';
 import { usePinFlag } from '@/features/signature/pinFlag';
 import { useWorkLocation } from '@/features/location/LocationProvider';
@@ -23,6 +25,8 @@ export default function ProfileScreen() {
   const sync = useSync();
   const loc = useWorkLocation();
   const face = useFaceStatus();
+  const enrollment = useFaceEnrollment();
+  const faceRow = enrollmentRow(enrollment.data);
   const update = useAppUpdate();
   const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
@@ -71,7 +75,7 @@ export default function ProfileScreen() {
       refreshing={refreshing}
       onRefresh={async () => {
         setRefreshing(true);
-        await refreshProfile();
+        await Promise.all([refreshProfile(), enrollment.refresh(), face.refresh()]);
         setRefreshing(false);
       }}>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
@@ -146,18 +150,11 @@ export default function ProfileScreen() {
           onPress={() => void loc.enable()}
         />
         <ListRow
-          icon="face"
-          iconTone={face.data?.available && face.data.enrolled ? 'success' : 'neutral'}
-          title="Verificación facial"
-          subtitle={
-            face.loading
-              ? '…'
-              : !face.data?.available
-                ? 'No disponible'
-                : face.data.enrolled
-                  ? 'Registrada'
-                  : 'No registrada (acude con RH)'
-          }
+          icon={faceRow.icon}
+          iconTone={face.data?.enrolled && enrollment.data?.state !== 'pending_review' ? 'success' : faceRow.tone}
+          title={faceRow.title}
+          subtitle={face.data?.enrolled && enrollment.data?.state !== 'pending_review' ? 'Registrado' : faceRow.subtitle}
+          onPress={faceRow.canRegister || enrollment.data?.state === 'pending_review' ? () => router.push('/registrar-rostro') : undefined}
         />
         <ListRow icon="phone" title="Dispositivos" onPress={() => router.push('/dispositivos')} />
         <ListRow

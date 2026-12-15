@@ -146,6 +146,8 @@ export default function HomeScreen() {
   const face = useFaceStatus(sync.isOnline);
   const faceReady = !!policy && face.data?.available === true && face.data.enrolled && policy.allowed_auth_methods.includes('face_verification');
   const faceRequired = faceReady && !!policy?.face_verification_enabled;
+  // Paso guiado: la empresa usa rostro y el colaborador aún no tiene uno aprobado.
+  const faceToRegister = !!policy && face.data?.available === true && !face.data.enrolled && policy.allowed_auth_methods.includes('face_verification');
 
   const startPunch = (type: PunchType, viaFace = faceRequired) => {
     if (viaFace) router.push({ pathname: '/rostro', params: { type } });
@@ -284,6 +286,10 @@ export default function HomeScreen() {
 
           {primary && faceReady && !faceRequired ? (
             <Button title="Marcar con rostro" icon="face" variant="secondary" size="lg" disabled={working} onPress={() => startPunch(primary, true)} />
+          ) : null}
+
+          {faceToRegister ? (
+            <Button title="Registrar mi rostro" icon="face" variant="secondary" size="lg" onPress={() => router.push('/registrar-rostro')} />
           ) : null}
 
           {types.slice(1).map((t) => (

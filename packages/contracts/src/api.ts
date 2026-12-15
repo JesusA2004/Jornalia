@@ -886,6 +886,86 @@ export type FaceVerificationErrorCode =
 
 export type FaceApiError = Omit<ApiError, 'code'> & { code: ApiErrorCode | FaceVerificationErrorCode };
 
+/* ─────────────────── Registro de rostro desde la app ─────────────────── */
+
+/**
+ * Autorregistro del rostro desde el dispositivo APROBADO del propio colaborador,
+ * con revisión remota de RH (sucursales sin RH presente).
+ *
+ * Flujo de la app:
+ * 1. GET /face-enrollment → si `available` y `state` es `none` o `rejected`, ofrecer
+ *    «Registrar mi rostro». Mostrar `consent_document` completo (dato sensible,
+ *    consentimiento expreso, LFPDPPP).
+ * 2. Capturar `min_frames`–5 fotos JPEG con la cámara frontal: la PRIMERA de frente
+ *    (es la que ve RH). POST /face-enrollment (multipart).
+ * 3. El servidor valida rostro único, calidad, prueba de vida pasiva y consistencia.
+ *    Si pasa → 201 con `state: 'pending_review'`. NO sirve para verificar hasta que
+ *    RH lo apruebe; el colaborador recibe el aviso `face.approved` / `face.rejected`.
+ * Un registro `active` previo sigue vigente hasta que se apruebe el nuevo.
+ */
+export type FaceEnrollmentState = 'none' | 'pending_review' | 'active' | 'rejected';
+
+export interface FaceConsentDocument {
+    id: number;
+    code: string;
+    title: string;
+    version: string;
+    body_markdown: string;
+    sha256: string;
+}
+
+/** GET /api/v1/face-enrollment y respuesta 201 de POST. */
+export interface FaceEnrollmentStatus {
+    /** Motor disponible y consentimiento biométrico publicado por la empresa. */
+    available: boolean;
+    state: FaceEnrollmentState;
+    /** Envío del registro mostrado en `state` (null si `none`). */
+    submitted_at: IsoDateTime | null;
+    reviewed_at: IsoDateTime | null;
+    /** Sólo si `state === 'rejected'`. */
+    rejection_reason: string | null;
+    /** null si la empresa no ha publicado el consentimiento (código BIOMETRIA). */
+    consent_document: FaceConsentDocument | null;
+    min_frames: number;
+    max_frames: number;
+}
+
+/**
+ * POST /api/v1/face-enrollment — multipart/form-data (sólo dispositivo aprobado):
+ *   client_uuid          Uuid del envío (idempotencia: repetirlo devuelve el mismo estado)
+ *   consent_document_id  `consent_document.id` mostrado al colaborador
+ *   consent              '1' (aceptación expresa)
+ *   frames[]             3–10 archivos image/jpeg (≤ 1.5 MB c/u); el primero de frente
+ * Límite: 10 envíos cada 10 min. Errores de dispositivo: `device_pending`, `device_revoked`.
+ */
+export interface FaceEnrollmentSubmitFields {
+    client_uuid: Uuid;
+    consent_document_id: number;
+    consent: '1';
+    'frames[]': Blob[];
+}
+
+export type FaceEnrollmentFailure =
+    | 'no_face'
+    | 'multiple_faces'
+    | 'poor_quality'
+    | 'liveness_failed'
+    | 'inconsistent'
+    | 'invalid_image';
+
+export type FaceEnrollmentErrorCode =
+    | 'face_unavailable'          // 503: motor no configurado o caído
+    | 'face_consent_unavailable'  // 409: la empresa no ha publicado el consentimiento
+    | 'face_consent_outdated'     // 409: el consentimiento cambió; volver a mostrarlo
+    | 'face_enrollment_failed';   // 422: no pasó la validación; ver `result`
+
+export type FaceEnrollmentApiError = Omit<ApiError, 'code'> & {
+    code: ApiErrorCode | FaceEnrollmentErrorCode;
+    /** Sólo con `face_enrollment_failed`. */
+    result?: FaceEnrollmentFailure;
+    reasons?: string[];
+};
+
 /* ─────────────────── Ubicación de trabajo en tiempo real ─────────────────── */
 
 /**

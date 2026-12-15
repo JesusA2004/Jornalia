@@ -3,6 +3,10 @@ import { useForm } from '@inertiajs/vue3';
 import {
     Camera,
     CameraOff,
+    Check,
+    Smartphone,
+    UserCheck,
+    X,
     FileSignature,
     IdCard,
     RotateCcw,
@@ -30,6 +34,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import type { HelpStep } from '@/types';
+import { Badge } from '@/components/ui/badge';
 import type { FaceEnrollmentPageProps, FaceEnrollmentRow } from './types';
 
 defineOptions({
@@ -45,6 +50,11 @@ defineOptions({
 const props = defineProps<FaceEnrollmentPageProps>();
 
 const help: HelpStep[] = [
+    {
+        title: 'Desde la app',
+        text: 'El colaborador registra su rostro en Perfil; aquí compara la foto con el expediente y aprueba o rechaza. No se usa hasta aprobarlo.',
+        icon: Smartphone,
+    },
     {
         title: 'Identidad en persona',
         text: 'Valida una identificación oficial frente al colaborador antes de capturar.',
@@ -62,7 +72,7 @@ const help: HelpStep[] = [
     },
     {
         title: 'Privacidad',
-        text: 'No se guardan fotos: sólo una plantilla numérica cifrada.',
+        text: 'Sólo se guarda una plantilla numérica cifrada. La foto de revisión se borra al aprobar o rechazar.',
         icon: ShieldCheck,
     },
     {
@@ -73,6 +83,79 @@ const help: HelpStep[] = [
 ];
 
 const active = computed(() => props.enrollments.find((e) => e.active) ?? null);
+
+function rowStatus(row: FaceEnrollmentRow): { status: string; label?: string } {
+    if (row.template_erased_at) {
+        return { status: 'revoked', label: 'Cancelado' };
+    }
+    if (row.active) {
+        return { status: 'active' };
+    }
+    if (row.status === 'pending') {
+        return { status: 'pending', label: 'En revisión' };
+    }
+    if (row.status === 'rejected') {
+        return { status: 'rejected', label: 'Rechazado' };
+    }
+
+    return { status: 'revoked' };
+}
+
+/* ------------------------------------------- Revisión (desde la app) -- */
+const approveForm = useForm({ identity_confirmed: false });
+const rejectForm = useForm({ reason: '' });
+const rejectOpen = ref(false);
+const photoUrl = computed(() =>
+    props.review?.has_photo
+        ? FaceEnrollmentController.photo.url({
+              employee: props.employee.id,
+              enrollment: props.review.id,
+          })
+        : null,
+);
+const initials = computed(() =>
+    props.employee.full_name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase())
+        .join(''),
+);
+
+function approve(): void {
+    if (!props.review) {
+        return;
+    }
+    approveForm.submit(
+        FaceEnrollmentController.approve({
+            employee: props.employee.id,
+            enrollment: props.review.id,
+        }),
+        { preserveScroll: true, onSuccess: () => approveForm.reset() },
+    );
+}
+
+function askReject(): void {
+    rejectForm.reset();
+    rejectForm.clearErrors();
+    rejectOpen.value = true;
+}
+
+function submitReject(): void {
+    if (!props.review) {
+        return;
+    }
+    rejectForm.submit(
+        FaceEnrollmentController.reject({
+            employee: props.employee.id,
+            enrollment: props.review.id,
+        }),
+        {
+            preserveScroll: true,
+            onSuccess: () => (rejectOpen.value = false),
+        },
+    );
+}
 
 /* ---------------------------------------------------------- Cámara -- */
 const FRAME_COUNT = Math.min(5, props.limits.max_frames);
@@ -267,6 +350,11 @@ function submitErase(): void {
             back-label="Expediente"
         >
             <template #meta>
+                <StatusBadge
+                    v-if="review"
+                    status="pending"
+                    label="Por revisar"
+                />
                 <StatusBadge v-if="active" status="active" label="Registrado" />
                 <StatusBadge v-else status="inactive" label="Sin registro" />
             </template>
@@ -278,8 +366,111 @@ function submitErase(): void {
             <AlertDescription>Contacta a soporte técnico.</AlertDescription>
         </Alert>
 
+        <SectionCard v-if="review" title="Por revisar" :icon="UserCheck">
+            <div class="flex flex-col gap-5">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <figure class="flex flex-col gap-2">
+                        <div
+                            class="aspect-[3/4] overflow-hidden rounded-xl bg-surface-2"
+                        >
+                            <img
+                                v-if="photoUrl"
+                                :src="photoUrl"
+                                alt="Foto enviada desde la app"
+                                class="size-full object-cover"
+                            />
+                        </div>
+                        <figcaption
+                            class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
+                            <Smartphone class="size-3.5" aria-hidden="true" />
+                            <DateTimeDisplay
+                                v-if="review.submitted_at"
+                                :value="review.submitted_at"
+                            />
+                            <span v-if="review.device"
+                                >· {{ review.device }}</span
+                            >
+                        </figcaption>
+                    </figure>
+                    <div
+                        class="flex flex-col items-center justify-center gap-3 rounded-xl border p-6 text-center"
+                    >
+                        <div
+                            class="flex size-20 items-center justify-center rounded-full bg-primary text-2xl font-semibold text-primary-foreground"
+                        >
+                            {{ initials }}
+                        </div>
+                        <p class="text-lg font-semibold">
+                            {{ employee.full_name }}
+                        </p>
+                        <p class="text-sm text-muted-foreground">
+                            {{
+                                [
+                                    employee.employee_number,
+                                    employee.position,
+                                    employee.branch,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                            }}
+                        </p>
+                        <Badge
+                            v-if="review.liveness_score !== null"
+                            variant="outline"
+                        >
+                            Prueba de vida
+                            {{ Math.round(review.liveness_score * 100) }}%
+                        </Badge>
+                    </div>
+                </div>
+
+                <Alert v-if="review.blocker">
+                    <ShieldAlert />
+                    <AlertTitle>{{ review.blocker }}</AlertTitle>
+                </Alert>
+                <template v-else>
+                    <FormField :error="approveForm.errors.identity_confirmed">
+                        <Label class="flex items-start gap-3 font-normal">
+                            <Checkbox
+                                v-model="approveForm.identity_confirmed"
+                            />
+                            La foto corresponde a {{ employee.full_name }}.
+                        </Label>
+                    </FormField>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            :disabled="
+                                !approveForm.identity_confirmed ||
+                                approveForm.processing
+                            "
+                            @click="approve"
+                        >
+                            <Spinner v-if="approveForm.processing" />
+                            <Check v-else />
+                            Aprobar
+                        </Button>
+                        <Button variant="outline" @click="askReject">
+                            <X /> Rechazar
+                        </Button>
+                    </div>
+                </template>
+            </div>
+        </SectionCard>
+
+        <Alert v-else-if="!active">
+            <Smartphone />
+            <AlertTitle
+                >El colaborador puede registrarlo desde su app</AlertTitle
+            >
+            <AlertDescription
+                >Perfil → Registrar mi rostro. Lo revisas
+                aquí.</AlertDescription
+            >
+        </Alert>
+
         <div class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <SectionCard title="Captura" :icon="Camera">
+            <SectionCard title="Captura en persona" :icon="Camera">
                 <div class="flex flex-col gap-4">
                     <div
                         class="relative aspect-video overflow-hidden rounded-xl bg-surface-2"
@@ -390,23 +581,35 @@ function submitErase(): void {
                     class="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4"
                 >
                     <StatusBadge
-                        :status="row.active ? 'active' : 'revoked'"
-                        :label="
-                            row.template_erased_at ? 'Cancelado' : undefined
-                        "
+                        :status="rowStatus(row).status"
+                        :label="rowStatus(row).label"
                     />
                     <div class="min-w-0 flex-1 text-sm">
-                        <p>
+                        <p class="flex flex-wrap items-center gap-x-1">
+                            <Smartphone
+                                v-if="row.source === 'app'"
+                                class="size-3.5 text-muted-foreground"
+                                aria-label="Desde la app"
+                            />
                             <DateTimeDisplay :value="row.consent_at" />
-                            <span class="text-muted-foreground">
+                            <span
+                                v-if="row.identity_verified_by"
+                                class="text-muted-foreground"
+                            >
                                 · {{ row.identity_verified_by }}</span
+                            >
+                            <span
+                                v-else-if="row.reviewed_by"
+                                class="text-muted-foreground"
+                            >
+                                · {{ row.reviewed_by }}</span
                             >
                         </p>
                         <p
-                            v-if="row.revocation_reason"
+                            v-if="row.rejection_reason || row.revocation_reason"
                             class="truncate text-muted-foreground"
                         >
-                            {{ row.revocation_reason }}
+                            {{ row.rejection_reason || row.revocation_reason }}
                         </p>
                     </div>
                     <div class="flex gap-2">
@@ -431,6 +634,30 @@ function submitErase(): void {
                 </li>
             </ul>
         </SectionCard>
+
+        <ConfirmDialog
+            v-model:open="rejectOpen"
+            title="Rechazar registro"
+            confirm-label="Rechazar"
+            tone="danger"
+            :loading="rejectForm.processing"
+            :close-on-confirm="false"
+            @confirm="submitReject"
+        >
+            <FormField
+                label="Motivo (lo verá el colaborador)"
+                :error="rejectForm.errors.reason"
+                required
+                v-slot="{ id }"
+            >
+                <Textarea
+                    :id="id"
+                    v-model="rejectForm.reason"
+                    rows="3"
+                    maxlength="250"
+                />
+            </FormField>
+        </ConfirmDialog>
 
         <ConfirmDialog
             v-model:open="revokeOpen"

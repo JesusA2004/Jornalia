@@ -76,6 +76,7 @@ function AppStack() {
         <Stack.Screen name="acuses/[id]" options={{ title: 'Acuse de recibo' }} />
         <Stack.Screen name="solicitudes" options={{ title: 'Solicitudes' }} />
         <Stack.Screen name="guia" options={{ title: 'Guía de uso' }} />
+        <Stack.Screen name="registrar-rostro" options={{ title: 'Mi rostro' }} />
         <Stack.Screen name="permiso-ubicacion" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="rostro" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="camara" options={{ presentation: 'fullScreenModal', headerShown: false }} />

@@ -7,6 +7,7 @@ import type {
   Device,
   DocumentSignResult,
   FaceChallenge,
+  FaceEnrollmentStatus,
   FaceVerificationResult,
   FaceVerificationStatus,
   HistoryDay,
@@ -153,6 +154,12 @@ export function createEndpoints(api: ApiClient) {
       challenge: () => api.post<FaceChallenge>('/face-verification/challenge').then((r) => r.data),
       verify: (form: FormData) =>
         api.request<FaceVerificationResult>('POST', '/face-verification/verify', { form, timeoutMs: 60000 }).then((r) => r.data),
+    },
+    faceEnrollment: {
+      status: () => api.get<FaceEnrollmentStatus>('/face-enrollment').then((r) => r.data),
+      /** Multipart: client_uuid, consent_document_id, consent='1', frames[] (sólo dispositivo aprobado). */
+      submit: (form: FormData) =>
+        api.request<FaceEnrollmentStatus>('POST', '/face-enrollment', { form, timeoutMs: 60000 }).then((r) => r.data),
     },
   };
 }

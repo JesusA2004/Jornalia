@@ -8,7 +8,8 @@ export type NotificationTarget =
   | { pathname: '/notificaciones'; params?: { focus?: string } }
   | { pathname: '/firmas' }
   | { pathname: '/dispositivos' }
-  | { pathname: '/documentos' };
+  | { pathname: '/documentos' }
+  | { pathname: '/registrar-rostro' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,6 +26,7 @@ export function routeForNotification(kind: string | null | undefined, data: Reco
   if (punch && UUID.test(punch)) return { pathname: '/comprobante/[uuid]', params: { uuid: punch } };
   if (str('device_uuid') || (kind ?? '').startsWith('device.')) return { pathname: '/dispositivos' };
   if ((kind ?? '').startsWith('document.') || str('document_id')) return { pathname: '/documentos' };
+  if ((kind ?? '').startsWith('face.')) return { pathname: '/registrar-rostro' };
   const id = str('notification_id');
   return id ? { pathname: '/notificaciones', params: { focus: id } } : { pathname: '/notificaciones' };
 }

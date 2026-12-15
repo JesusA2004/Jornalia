@@ -106,7 +106,7 @@ final class FaceEnrollmentService
             if ($enrollment->status !== FaceEnrollment::STATUS_REVOKED) {
                 $this->markRevoked($enrollment, $actor, $reason);
             }
-            $enrollment->forceFill(['template' => null, 'template_erased_at' => now()])->save();
+            $enrollment->forceFill(['template' => null, 'template_erased_at' => now(), 'review_photo' => null, 'review_photo_purged_at' => $enrollment->review_photo !== null ? now() : $enrollment->review_photo_purged_at])->save();
 
             $this->audit->log('biometrics.face.template_erased', $enrollment->employee, 'Plantilla facial cancelada (derecho ARCO).', [
                 'enrollment_id' => $enrollment->id,

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CalendarController;
 use App\Http\Controllers\Api\V1\DeviceController;
+use App\Http\Controllers\Api\V1\FaceEnrollmentController;
 use App\Http\Controllers\Api\V1\FaceVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IncidenceController;
@@ -111,6 +112,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('face-verification/challenge', [FaceVerificationController::class, 'challenge'])->name('face-verification.challenge');
             Route::post('face-verification/verify', [FaceVerificationController::class, 'verify'])->name('face-verification.verify');
         });
+
+        // Registro de rostro desde la app (dispositivo aprobado) con revisión remota de RH.
+        Route::get('face-enrollment', [FaceEnrollmentController::class, 'show'])->name('face-enrollment.show');
+        Route::post('face-enrollment', [FaceEnrollmentController::class, 'store'])->middleware('throttle:10,10')->name('face-enrollment.store');
     });
 });
 

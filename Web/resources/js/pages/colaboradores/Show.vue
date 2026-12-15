@@ -366,10 +366,22 @@ watch(moveOpen, (isOpen) => {
                     <ScanFace aria-hidden="true" />
                     Rostro
                     <Badge
-                        :variant="face.enrolled ? 'default' : 'outline'"
+                        :variant="
+                            face.pending_review
+                                ? 'secondary'
+                                : face.enrolled
+                                  ? 'default'
+                                  : 'outline'
+                        "
                         class="px-1.5 text-[0.625rem]"
                     >
-                        {{ face.enrolled ? 'Registrado' : 'No registrado' }}
+                        {{
+                            face.pending_review
+                                ? 'Por revisar'
+                                : face.enrolled
+                                  ? 'Registrado'
+                                  : 'No registrado'
+                        }}
                     </Badge>
                 </Link>
             </Button>

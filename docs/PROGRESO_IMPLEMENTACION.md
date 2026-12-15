@@ -78,6 +78,7 @@ Corresponde al commit `f26d36f`; no refleja los cambios de la fase 1.
 | Push FCM | Sí (sin credenciales) | `Notifications/FcmPushTest` (simulado) | 17-nov: OK simulado | Firebase en Android; iOS no operativo |
 | App móvil: login, biometría del SO + firma HMAC, offline y sincronización | Sí | `Mobile punchFlow`, `queue`, `offlineAudit`, `signature`, `state` | 17-nov: OK en teléfono real (S20 FE); fase 1: Jest | Re-probar en teléfono real con la versión nueva |
 | Verificación facial open source (YuNet + SFace + MiniFASNet) | Sí | `services/face/tests`, `Biometrics/*`, `Mobile face.test` | 17-nov: OK con imagen pública | Enrolar rostro real y calibrar umbrales; no certificado ISO 30107-3 |
+| Registro de rostro desde la app con revisión remota de RH (consentimiento BIOMETRIA, prueba de vida pasiva, aprobar/rechazar en el expediente) | Sí | `Biometrics/FaceSelfEnrollmentTest`, `Mobile faceEnroll.test` | 15-dic: pruebas automatizadas OK | Probar en teléfono real; RH debe publicar el consentimiento BIOMETRIA |
 | Identidad institucional (#225C54 / #AF8B51) | Configuración, reportes y app: sí; web: en integración (fase 2) | Revisión visual | Fase 1: app y reportes | Ícono adaptativo de Android aún en el verde del manual |
 
 ## Requiere credenciales o infraestructura externa
