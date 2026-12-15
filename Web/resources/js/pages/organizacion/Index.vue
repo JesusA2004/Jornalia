@@ -6,7 +6,6 @@ import {
     Briefcase,
     Building2,
     FileCheck2,
-    Factory,
     FolderTree,
     Landmark,
     Link2,
@@ -101,7 +100,6 @@ const opt = (rows: Row[], label: string, desc?: string): SelectOption[] =>
 const asRows = (rows: unknown[]): Row[] => rows as Row[];
 const str = (v: unknown): string | null =>
     v === null || v === undefined || v === '' ? null : String(v);
-const orPending = (v: unknown): string => str(v) ?? 'Pendiente';
 const origin: Extra = {
     key: 'origin',
     label: 'Origen',
@@ -110,44 +108,21 @@ const origin: Extra = {
 };
 
 const tabs = computed<TabConfig[]>(() => {
-    const legalOptions = opt(asRows(props.legal_entities), 'legal_name', 'rfc');
-    const centerOptions = opt(asRows(props.work_centers), 'name', 'code');
     const branchOptions = opt(asRows(props.branches), 'name', 'code');
     const departmentOptions = opt(asRows(props.departments), 'name', 'code');
-    const code: FieldDef = {
-        key: 'code',
-        label: 'Clave',
-        type: 'text',
-        required: true,
-        uppercase: true,
-        placeholder: 'MTY-01',
-    };
     const active: FieldDef = { key: 'active', label: 'Activo', type: 'switch' };
 
     const list: TabConfig[] = [
         {
             key: 'legal-entities',
             entity: 'razones-sociales',
-            label: 'Razones sociales',
-            singular: 'razón social',
+            label: 'Empresa',
+            singular: 'empresa',
             icon: Landmark,
             rows: asRows(props.legal_entities),
             primary: (r) => String(r.legal_name),
             secondary: (r) => str(r.rfc),
-            extras: [
-                {
-                    key: 'employer_registration',
-                    label: 'Registro patronal',
-                    value: (r) => str(r.employer_registration),
-                    hideBelow: 'md',
-                },
-                {
-                    key: 'work_centers_count',
-                    label: 'Centros',
-                    value: (r) => Number(r.work_centers_count),
-                    numeric: true,
-                },
-            ],
+            extras: [],
             fields: [
                 {
                     key: 'legal_name',
@@ -165,12 +140,6 @@ const tabs = computed<TabConfig[]>(() => {
                     placeholder: 'CNO010101AB1',
                 },
                 {
-                    key: 'employer_registration',
-                    label: 'Registro patronal IMSS',
-                    type: 'text',
-                    uppercase: true,
-                },
-                {
                     key: 'fiscal_address',
                     label: 'Domicilio fiscal',
                     type: 'textarea',
@@ -186,88 +155,6 @@ const tabs = computed<TabConfig[]>(() => {
             },
         },
         {
-            key: 'work-centers',
-            entity: 'centros-trabajo',
-            label: 'Centros de trabajo',
-            singular: 'centro de trabajo',
-            icon: Factory,
-            rows: asRows(props.work_centers),
-            primary: (r) => String(r.name),
-            secondary: (r) =>
-                [r.code, r.legal_entity].filter(Boolean).join(' · ') || null,
-            extras: [
-                {
-                    key: 'state',
-                    label: 'Entidad',
-                    value: (r) => str(r.state),
-                    hideBelow: 'md',
-                },
-                {
-                    key: 'timezone',
-                    label: 'Zona horaria',
-                    value: (r) =>
-                        str(r.timezone)
-                            ?.replace('America/', '')
-                            .replace('_', ' ') ?? null,
-                    hideBelow: 'lg',
-                },
-                {
-                    key: 'branches_count',
-                    label: 'Sucursales',
-                    value: (r) => Number(r.branches_count),
-                    numeric: true,
-                    hideBelow: 'sm',
-                },
-                {
-                    key: 'employees_count',
-                    label: 'Personal',
-                    value: (r) => Number(r.employees_count),
-                    numeric: true,
-                },
-            ],
-            fields: [
-                {
-                    key: 'name',
-                    label: 'Nombre',
-                    type: 'text',
-                    required: true,
-                    full: true,
-                },
-                code,
-                {
-                    key: 'legal_entity_id',
-                    label: 'Razón social',
-                    type: 'combobox',
-                    options: legalOptions,
-                },
-                {
-                    key: 'state_code',
-                    label: 'Entidad federativa',
-                    type: 'combobox',
-                    options: props.states,
-                    hint: 'Define los festivos locales.',
-                },
-                {
-                    key: 'timezone',
-                    label: 'Zona horaria',
-                    type: 'combobox',
-                    options: props.timezones,
-                    required: true,
-                },
-                { key: 'address', label: 'Domicilio', type: 'textarea' },
-                active,
-            ],
-            defaults: {
-                name: null,
-                code: null,
-                legal_entity_id: null,
-                state_code: null,
-                timezone: 'America/Mexico_City',
-                address: null,
-                active: true,
-            },
-        },
-        {
             key: 'branches',
             entity: 'sucursales',
             label: 'Sucursales',
@@ -275,21 +162,8 @@ const tabs = computed<TabConfig[]>(() => {
             icon: Store,
             rows: asRows(props.branches),
             primary: (r) => String(r.name),
-            secondary: (r) =>
-                [r.code, r.region].filter(Boolean).join(' · ') || null,
+            secondary: (r) => str(r.address),
             extras: [
-                {
-                    key: 'work_center',
-                    label: 'Centro',
-                    value: (r) => orPending(r.work_center),
-                    hideBelow: 'md',
-                },
-                {
-                    key: 'employer_registration',
-                    label: 'Registro patronal',
-                    value: (r) => orPending(r.employer_registration),
-                    hideBelow: 'lg',
-                },
                 {
                     key: 'coords',
                     label: 'Ubicación',
@@ -323,42 +197,8 @@ const tabs = computed<TabConfig[]>(() => {
                     required: true,
                     full: true,
                 },
-                code,
-                {
-                    key: 'region',
-                    label: 'Región',
-                    type: 'text',
-                    placeholder: 'Noreste',
-                },
-                {
-                    key: 'work_center_id',
-                    label: 'Centro de trabajo',
-                    type: 'combobox',
-                    options: centerOptions,
-                    full: true,
-                },
                 { key: 'address', label: 'Domicilio', type: 'textarea' },
-                {
-                    key: 'employer_registration',
-                    label: 'Registro patronal IMSS',
-                    type: 'text',
-                    uppercase: true,
-                    full: true,
-                },
-                {
-                    key: 'latitude',
-                    label: 'Latitud',
-                    type: 'text',
-                    placeholder: '19.4326',
-                    hint: 'Entre −90 y 90',
-                },
-                {
-                    key: 'longitude',
-                    label: 'Longitud',
-                    type: 'text',
-                    placeholder: '-99.1332',
-                    hint: 'Entre −180 y 180',
-                },
+                { key: 'location', label: 'Ubicación', type: 'map' },
                 active,
             ],
             defaults: {
@@ -414,7 +254,6 @@ const tabs = computed<TabConfig[]>(() => {
                     required: true,
                     full: true,
                 },
-                code,
                 {
                     key: 'parent_id',
                     label: 'Departamento superior',
@@ -457,7 +296,6 @@ const tabs = computed<TabConfig[]>(() => {
                     required: true,
                     full: true,
                 },
-                code,
                 {
                     key: 'department_id',
                     label: 'Departamento',
@@ -517,20 +355,6 @@ const tabs = computed<TabConfig[]>(() => {
                     full: true,
                 },
                 {
-                    key: 'latitude',
-                    label: 'Latitud',
-                    type: 'text',
-                    required: true,
-                    placeholder: '19.4326',
-                },
-                {
-                    key: 'longitude',
-                    label: 'Longitud',
-                    type: 'text',
-                    required: true,
-                    placeholder: '-99.1332',
-                },
-                {
                     key: 'radius_meters',
                     label: 'Radio (m)',
                     type: 'number',
@@ -539,6 +363,12 @@ const tabs = computed<TabConfig[]>(() => {
                     max: props.geofence_radius.max,
                     step: 10,
                     hint: `Sugerido: ${props.geofence_radius.suggested_min} a ${props.geofence_radius.suggested_max} m`,
+                },
+                {
+                    key: 'location',
+                    label: 'Centro de la geocerca',
+                    type: 'map',
+                    required: true,
                 },
                 active,
             ],
@@ -559,7 +389,6 @@ const tabs = computed<TabConfig[]>(() => {
 
 const validTabs = [
     'legal-entities',
-    'work-centers',
     'branches',
     'departments',
     'positions',
@@ -730,24 +559,11 @@ function loadOfficial(force: boolean): void {
     );
 }
 
-function makeWorkCenter(row: Row): void {
-    router.post(
-        OrganizationSetupController.branchWorkCenter.url({ id: row.id }),
-        {},
-        { preserveScroll: true, onError: showErrors },
-    );
-}
-
 const help: HelpStep[] = [
     {
-        title: 'Razón social',
-        text: 'El patrón registrado ante el SAT e IMSS.',
+        title: 'Empresa',
+        text: 'Nombre y, si los tienes, RFC y domicilio fiscal.',
         icon: Landmark,
-    },
-    {
-        title: 'Centro de trabajo',
-        text: 'Define zona horaria y festivos locales.',
-        icon: Factory,
     },
     {
         title: 'Datos oficiales',
@@ -755,8 +571,8 @@ const help: HelpStep[] = [
         icon: FileCheck2,
     },
     {
-        title: 'Sucursal = centro de trabajo',
-        text: 'Cada sucursal lleva domicilio y registro patronal. «Pendiente» indica un dato por capturar.',
+        title: 'Sucursales',
+        text: 'Nombre, domicilio y su punto en el mapa. La clave se genera sola.',
         icon: Store,
     },
     {
@@ -1001,16 +817,6 @@ const help: HelpStep[] = [
                                 <DropdownMenuItem @select="openEdit(tab, row)">
                                     <Pencil />
                                     Editar
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    v-if="
-                                        tab.key === 'branches' &&
-                                        !row.work_center_id
-                                    "
-                                    @select="makeWorkCenter(row)"
-                                >
-                                    <Factory />
-                                    Registrar centro de trabajo
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem

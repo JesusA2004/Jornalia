@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { MapPin, Save } from '@lucide/vue';
+import { Save } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import OrganizationStructureController from '@/actions/App/Http/Controllers/Web/Admin/OrganizationStructureController';
 import ComboboxField from '@/components/app/ComboboxField.vue';
+import MapPickerField from '@/components/app/MapPickerField.vue';
 import FormField from '@/components/app/FormField.vue';
 import SelectField from '@/components/app/SelectField.vue';
 import { Button } from '@/components/ui/button';
@@ -16,19 +17,18 @@ import {
     NumberFieldInput,
 } from '@/components/ui/number-field';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import OptionalTimeField from '@/pages/horarios/components/OptionalTimeField.vue';
 import type { FieldDef, FormValue, StructureEntity } from '../types';
-import { osmUrl } from '../utils';
 
 const props = defineProps<{
     entity: StructureEntity;
@@ -52,13 +52,15 @@ watch(open, (value) => {
     }
 });
 
-const hasCoordinates = computed(() =>
-    props.fields.some((f) => f.key === 'latitude'),
-);
+const hasMap = computed(() => props.fields.some((f) => f.type === 'map'));
 
-const mapUrl = computed(() =>
-    osmUrl(form.latitude as string | null, form.longitude as string | null),
-);
+function coord(key: 'latitude' | 'longitude'): string | null {
+    const value = form[key];
+
+    return value === null || value === undefined || value === ''
+        ? null
+        : String(value);
+}
 
 function text(key: string): string {
     const value = form[key];
@@ -118,18 +120,21 @@ function submit(): void {
 </script>
 
 <template>
-    <Sheet v-model:open="open">
-        <SheetContent class="flex w-full flex-col gap-0 sm:max-w-lg">
-            <SheetHeader class="border-b">
-                <SheetTitle>{{ title }}</SheetTitle>
-                <SheetDescription v-if="description">{{
+    <Dialog v-model:open="open">
+        <DialogContent
+            class="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0"
+            :class="hasMap ? 'sm:max-w-3xl' : 'sm:max-w-xl'"
+        >
+            <DialogHeader class="border-b px-6 pt-6 pb-4">
+                <DialogTitle>{{ title }}</DialogTitle>
+                <DialogDescription v-if="description">{{
                     description
-                }}</SheetDescription>
-            </SheetHeader>
+                }}</DialogDescription>
+            </DialogHeader>
 
             <form
                 id="structure-form"
-                class="grid flex-1 grid-cols-2 content-start gap-x-4 gap-y-5 overflow-y-auto p-5"
+                class="grid flex-1 grid-cols-2 content-start gap-x-4 gap-y-5 overflow-y-auto px-6 py-5"
                 @submit.prevent="submit"
             >
                 <FormField
@@ -138,9 +143,14 @@ function submit(): void {
                     :label="field.label"
                     :required="field.required"
                     :description="field.hint"
-                    :error="form.errors[field.key]"
+                    :error="
+                        field.type === 'map'
+                            ? (form.errors.latitude ?? form.errors.longitude)
+                            : form.errors[field.key]
+                    "
                     :class="
                         field.full ||
+                        field.type === 'map' ||
                         field.type === 'switch' ||
                         field.type === 'textarea'
                             ? 'col-span-2'
@@ -151,8 +161,18 @@ function submit(): void {
                     "
                     v-slot="{ id, describedBy, invalid }"
                 >
+                    <MapPickerField
+                        v-if="field.type === 'map'"
+                        :address="text('address') || text('name')"
+                        :radius="numberValue('radius_meters') ?? null"
+                        :invalid="invalid"
+                        :latitude="coord('latitude')"
+                        :longitude="coord('longitude')"
+                        @update:latitude="(v) => (form.latitude = v)"
+                        @update:longitude="(v) => (form.longitude = v)"
+                    />
                     <Switch
-                        v-if="field.type === 'switch'"
+                        v-else-if="field.type === 'switch'"
                         :id="id"
                         :model-value="Boolean(form[field.key])"
                         @update:model-value="
@@ -230,12 +250,6 @@ function submit(): void {
                         v-else
                         :id="id"
                         :placeholder="field.placeholder"
-                        :inputmode="
-                            field.key === 'latitude' ||
-                            field.key === 'longitude'
-                                ? 'decimal'
-                                : undefined
-                        "
                         :class="field.uppercase ? 'uppercase' : undefined"
                         :aria-describedby="describedBy"
                         :aria-invalid="invalid || undefined"
@@ -243,25 +257,9 @@ function submit(): void {
                         @update:model-value="(v) => setText(field, v)"
                     />
                 </FormField>
-
-                <div v-if="hasCoordinates" class="col-span-2 -mt-2">
-                    <a
-                        v-if="mapUrl"
-                        :href="mapUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1.5 text-xs font-medium text-brand-strong hover:underline"
-                    >
-                        <MapPin class="size-3.5" aria-hidden="true" />
-                        Abrir en mapa
-                    </a>
-                    <p v-else class="text-xs text-muted-foreground">
-                        Coordenadas decimales, p. ej. 19.4326 y -99.1332.
-                    </p>
-                </div>
             </form>
 
-            <SheetFooter class="flex-row justify-end gap-2 border-t">
+            <DialogFooter class="flex-row justify-end gap-2 border-t px-6 py-4">
                 <Button variant="outline" type="button" @click="open = false">
                     Cancelar
                 </Button>
@@ -274,7 +272,7 @@ function submit(): void {
                     <Save v-else />
                     Guardar
                 </Button>
-            </SheetFooter>
-        </SheetContent>
-    </Sheet>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </template>

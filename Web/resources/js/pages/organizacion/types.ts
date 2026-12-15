@@ -139,7 +139,9 @@ export type FieldDef = {
         | 'combobox'
         | 'number'
         | 'switch'
-        | 'time';
+        | 'time'
+        /** Mapa: llena `latitude` y `longitude` (y dibuja `radius_meters` si existe). */
+        | 'map';
     options?: SelectOption[];
     placeholder?: string;
     required?: boolean;

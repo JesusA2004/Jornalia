@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Admin;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Organization\BranchWorkCenters;
 use App\Domain\Workforce\MexicanStates;
 use App\Http\Requests\Web\Admin\Concerns\OrganizationRules;
 use App\Models\Branch;
@@ -52,14 +53,33 @@ class OrganizationStructureController extends AdminController
         'geocercas' => ['model' => Geofence::class, 'label' => 'Geocerca', 'tab' => 'geofences', 'title' => 'name'],
     ];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    /** Tabla de cada catálogo con clave (para generarla sola). */
+    private const CODE_TABLES = [
+        'centros-trabajo' => 'work_centers',
+        'sucursales' => 'branches',
+        'departamentos' => 'departments',
+        'puestos' => 'positions',
+    ];
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly BranchWorkCenters $workCenters,
+    ) {}
 
     public function store(Request $request, string $entity): RedirectResponse
     {
         $def = self::ENTITIES[$entity];
         $data = $this->validated($request, $entity, null);
 
-        $model = $def['model']::query()->create($data);
+        $model = DB::transaction(function () use ($def, $data, $entity) {
+            $model = $def['model']::query()->create($data);
+            // La sucursal es su propio centro de trabajo: se crea solo.
+            if ($entity === 'sucursales' && $model instanceof Branch) {
+                $this->workCenters->ensure($model, $this->organizationId());
+            }
+
+            return $model;
+        });
         $this->audit->log('organization.'.$def['tab'].'.created', $model, "{$def['label']} registrado(a): {$model->getAttribute($def['title'])}", $this->safeContext($data));
         $this->toastWithWarnings($entity, $model, "«{$model->getAttribute($def['title'])}» se registró correctamente.");
 
@@ -127,7 +147,8 @@ class OrganizationStructureController extends AdminController
     private function validated(Request $request, string $entity, ?Model $model): array
     {
         $ignore = $model?->getKey();
-        $code = ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/'];
+        // La clave es opcional: si no se escribe, se genera del nombre.
+        $code = ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/'];
 
         $rules = match ($entity) {
             'razones-sociales' => [
@@ -206,6 +227,14 @@ class OrganizationStructureController extends AdminController
 
         if ($entity === 'departamentos' && $model !== null && ! empty($data['parent_id'])) {
             $this->assertNoCycle((int) $model->getKey(), (int) $data['parent_id']);
+        }
+
+        if (isset(self::CODE_TABLES[$entity]) && empty($data['code'])) {
+            if ($model === null) {
+                $data['code'] = BranchWorkCenters::uniqueCode(self::CODE_TABLES[$entity], (string) ($data['name'] ?? ''), $this->organizationId());
+            } else {
+                unset($data['code']);
+            }
         }
 
         $data['active'] = (bool) ($data['active'] ?? true);

@@ -122,3 +122,23 @@ it('aísla la estructura entre organizaciones', function () {
     $viewer = $this->userIn($orgA, 'Supervisor');
     $this->actingAs($viewer)->get('/organizacion')->assertForbidden();
 });
+
+it('da de alta una sucursal sólo con nombre: genera la clave y su centro de trabajo', function () {
+    $org = $this->organization();
+    $admin = $this->userIn($org, 'Administrador de empresa', allBranches: true);
+
+    $this->actingAs($admin)->post('/organizacion/sucursales', ['name' => 'Plaza Galerías', 'address' => 'Av. Siempre Viva 1'])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post('/organizacion/sucursales', ['name' => 'Plaza galerías'])->assertSessionHasNoErrors();
+
+    $first = Branch::query()->where('code', 'PLAZA-GALERIAS')->firstOrFail();
+    expect(Branch::query()->where('code', 'PLAZA-GALERIAS-2')->exists())->toBeTrue()
+        ->and($first->work_center_id)->not->toBeNull()
+        ->and($first->workCenter?->name)->toBe('Plaza Galerías');
+
+    // Editar sin clave conserva la generada.
+    $this->actingAs($admin)->put("/organizacion/sucursales/{$first->id}", ['name' => 'Galerías'])->assertSessionHasNoErrors();
+    expect($first->fresh()->code)->toBe('PLAZA-GALERIAS');
+
+    $this->actingAs($admin)->post('/organizacion/puestos', ['name' => 'Cajero'])->assertSessionHasNoErrors();
+});

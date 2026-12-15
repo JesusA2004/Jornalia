@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Web\Admin;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Organization\BranchWorkCenters;
 use App\Domain\Organization\OfficialCompanyData;
 use App\Models\Branch;
-use App\Models\LegalEntity;
 use App\Models\Organization;
-use App\Models\WorkCenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -61,32 +59,10 @@ class OrganizationSetupController extends AdminController
             return back();
         }
 
-        $legalEntityId = LegalEntity::query()->where('rfc', OfficialCompanyData::RFC)->value('id')
-            ?? (LegalEntity::query()->count() === 1 ? LegalEntity::query()->value('id') : null);
-
-        $center = DB::transaction(function () use ($branch, $legalEntityId) {
-            $code = $branch->code;
-            if (WorkCenter::query()->withTrashed()->where('code', $code)->exists()) {
-                $code = mb_substr($branch->code, 0, 36).'-CT';
-                if (WorkCenter::query()->withTrashed()->where('code', $code)->exists()) {
-                    throw ValidationException::withMessages(['work_center' => "Ya existe un centro de trabajo con la clave {$branch->code}: vincúlalo editando la sucursal."]);
-                }
-            }
-            $center = WorkCenter::query()->create([
-                'name' => $branch->name,
-                'code' => $code,
-                'address' => $branch->address,
-                'legal_entity_id' => $legalEntityId,
-                'timezone' => Organization::query()->whereKey($this->organizationId())->value('timezone') ?? 'America/Mexico_City',
-                'active' => true,
-            ]);
-            $branch->forceFill(['work_center_id' => $center->id])->save();
-
-            return $center;
-        });
+        $center = app(BranchWorkCenters::class)->ensure($branch, $this->organizationId());
 
         $this->audit->log('organization.branches.work_center_created', $branch, "Sucursal registrada como centro de trabajo: {$branch->name}", ['work_center_id' => $center->id]);
-        $this->toast('Sucursal registrada como centro de trabajo. Completa entidad federativa y registro patronal.');
+        $this->toast('Sucursal registrada como centro de trabajo.');
 
         return back();
     }
