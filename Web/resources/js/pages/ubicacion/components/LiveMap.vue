@@ -157,7 +157,7 @@ function renderMarkers(): void {
             const el = document.createElement('button');
             el.type = 'button';
             el.className =
-                'grid size-9 cursor-pointer place-items-center rounded-full text-[11px] font-bold text-white transition-transform hover:scale-110 focus-visible:outline-none';
+                'grid size-9 cursor-pointer place-items-center rounded-full text-[11px] font-bold text-background transition-transform hover:scale-110 focus-visible:outline-none';
             marker = new maplibregl.Marker({ element: el })
                 .setLngLat(coord)
                 .addTo(m);

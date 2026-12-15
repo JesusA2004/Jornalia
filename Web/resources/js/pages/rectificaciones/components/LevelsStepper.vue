@@ -7,7 +7,11 @@ import type { ApprovalLevel } from '@/types/operacion';
 defineProps<{ levels: ApprovalLevel[] }>();
 
 const STATE = {
-    done: { icon: Check, ring: 'bg-success text-white', text: 'Aprobado' },
+    done: {
+        icon: Check,
+        ring: 'bg-success text-success-foreground',
+        text: 'Aprobado',
+    },
     current: {
         icon: Clock,
         ring: 'bg-warning text-warning-foreground',
@@ -18,7 +22,11 @@ const STATE = {
         ring: 'bg-surface-3 text-muted-foreground',
         text: 'En espera',
     },
-    rejected: { icon: X, ring: 'bg-danger text-white', text: 'Rechazado' },
+    rejected: {
+        icon: X,
+        ring: 'bg-danger text-danger-foreground',
+        text: 'Rechazado',
+    },
     cancelled: {
         icon: Ban,
         ring: 'bg-neutral-soft text-muted-foreground',

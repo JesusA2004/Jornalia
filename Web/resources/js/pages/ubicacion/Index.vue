@@ -490,7 +490,7 @@ const help: HelpStep[] = [
                                 class="flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-sm"
                             >
                                 <span
-                                    class="grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white"
+                                    class="grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-bold text-background"
                                     :style="{
                                         background: `var(${{ clock_in: '--success', clock_out: '--danger', break_start: '--warning', break_end: '--info' }[p.type]})`,
                                     }"
@@ -564,7 +564,7 @@ const help: HelpStep[] = [
                                 @click="selectEmployee(m.employee_id)"
                             >
                                 <span
-                                    class="relative grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white"
+                                    class="relative grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-bold text-background"
                                     :style="{ background: stateColor(m.state) }"
                                 >
                                     {{ initials(m.employee?.name) }}

@@ -29,7 +29,7 @@ withDefaults(defineProps<{ current?: number; rejected?: boolean }>(), {
                     cn(
                         'grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold',
                         current >= 0 && i < current
-                            ? 'bg-success text-white'
+                            ? 'bg-success text-success-foreground'
                             : i === current && !rejected
                               ? 'bg-brand text-brand-foreground ring-4 ring-brand/15'
                               : 'bg-surface-3 text-muted-foreground',
